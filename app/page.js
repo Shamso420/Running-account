@@ -142,7 +142,7 @@ export default function Home() {
         @keyframes gridDrift { from { transform: translateY(0); } to { transform: translateY(46px); } }
         .lp .stage-glow {
           position: absolute; width: 620px; height: 620px; border-radius: 50%;
-          background: radial-gradient(circle, rgba(240,180,41,0.18) 0%, rgba(240,180,41,0) 70%);
+          background: radial-gradient(circle, rgba(229,169,61,0.18) 0%, rgba(229,169,61,0) 70%);
           top: -220px; right: -120px; pointer-events: none; animation: glowFloat 12s ease-in-out infinite;
         }
         @keyframes glowFloat { 0%,100% { transform: translate(0,0); } 50% { transform: translate(-30px, 40px); } }
@@ -161,7 +161,7 @@ export default function Home() {
         .lp .navlinks { display: flex; gap: 22px; align-items: center; }
         .lp .navlinks a { color: var(--ink); text-decoration: none; font-size: 14px; font-weight: 500; opacity: 0.85; }
         .lp .btn { display: inline-block; padding: 10px 18px; border-radius: 4px; font-weight: 600; font-size: 14px; text-decoration: none; border: 1px solid transparent; cursor: pointer; }
-        .lp .btn-primary { background: var(--gold); color: #0A0C10; }
+        .lp .btn-primary { background: var(--gold); color: #0B1220; }
         .lp .btn-ghost { background: transparent; color: var(--ink); border-color: rgba(231,236,243,0.3); }
 
         .lp .ticker { position: relative; z-index: 3; border-top: 1px solid rgba(247,244,236,0.12); border-bottom: 1px solid rgba(247,244,236,0.12); overflow: hidden; white-space: nowrap; margin-top: 26px; }
@@ -244,7 +244,7 @@ export default function Home() {
         .lp .cta-band { background: var(--ink); color: var(--paper); border-radius: 6px; padding: 44px 40px; display: flex; justify-content: space-between; align-items: center; gap: 24px; flex-wrap: wrap; }
         .lp .cta-band h2 { font-size: 24px; color: var(--paper); font-weight: 600; margin: 0; }
         .lp .cta-band p { color: #3A4658; font-size: 14px; margin-top: 8px; }
-        .lp .cta-band .btn-primary { background: var(--gold); color: #0A0C10; }
+        .lp .cta-band .btn-primary { background: var(--gold); color: #0B1220; }
 
         .lp footer { max-width: 1080px; margin: 0 auto; padding: 28px 24px 44px; display: flex; justify-content: space-between; color: var(--slate); font-size: 12px; border-top: 1px solid var(--paper-line); }
 

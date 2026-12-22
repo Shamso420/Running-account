@@ -1567,7 +1567,7 @@ export default function Dashboard() {
 
       <main style={{ maxWidth: 1080, margin: '0 auto', padding: '28px 24px 80px' }}>
         {loadError && (
-          <div style={{ background: 'rgba(255,92,122,0.1)', border: '1px solid var(--coral)', color: 'var(--coral)', borderRadius: 4, padding: '12px 16px', fontSize: 13, marginBottom: 24 }}>
+          <div style={{ background: 'rgba(229,83,75,0.1)', border: '1px solid var(--coral)', color: 'var(--coral)', borderRadius: 4, padding: '12px 16px', fontSize: 13, marginBottom: 24 }}>
             Could not load your entries: {loadError}
           </div>
         )}
@@ -1608,9 +1608,9 @@ export default function Dashboard() {
                   ].map((d) => (
                     <button type="button" key={d.key} onClick={() => setForm((f) => ({ ...f, debtDirection: d.key }))} style={{
                       flex: 1, padding: '10px 12px', borderRadius: 4, cursor: 'pointer',
-                      border: `1.5px solid ${form.debtDirection === d.key ? '#B48CFF' : 'var(--paper-line)'}`,
-                      background: form.debtDirection === d.key ? '#B48CFF1a' : 'transparent',
-                      color: form.debtDirection === d.key ? '#B48CFF' : 'var(--slate)', fontWeight: 600, fontSize: 13,
+                      border: `1.5px solid ${form.debtDirection === d.key ? '#7C8CF8' : 'var(--paper-line)'}`,
+                      background: form.debtDirection === d.key ? '#7C8CF81a' : 'transparent',
+                      color: form.debtDirection === d.key ? '#7C8CF8' : 'var(--slate)', fontWeight: 600, fontSize: 13,
                     }}>
                       {d.label}
                     </button>
@@ -1990,7 +1990,7 @@ export default function Dashboard() {
                                       <td>
                                         {e.category}
                                         {e.private && (
-                                          <span style={{ marginLeft: 6, fontSize: 10, textTransform: 'uppercase', letterSpacing: '0.04em', color: '#B48CFF', border: '1px solid #B48CFF', borderRadius: 3, padding: '1px 5px' }}>
+                                          <span style={{ marginLeft: 6, fontSize: 10, textTransform: 'uppercase', letterSpacing: '0.04em', color: '#7C8CF8', border: '1px solid #7C8CF8', borderRadius: 3, padding: '1px 5px' }}>
                                             Private
                                           </span>
                                         )}
@@ -2043,10 +2043,10 @@ export default function Dashboard() {
                                             <button onClick={() => openSell(e)} style={{ background: 'none', border: '1px solid var(--gold)', color: 'var(--gold)', borderRadius: 3, padding: '3px 8px', fontSize: 11, fontWeight: 600 }}>Sell</button>
                                           )}
                                           {canSettleDebt && isActiveDebt && (
-                                            <button onClick={() => settleDebt(e)} style={{ background: 'none', border: '1px solid #B48CFF', color: '#B48CFF', borderRadius: 3, padding: '3px 8px', fontSize: 11, fontWeight: 600 }}>Settle</button>
+                                            <button onClick={() => settleDebt(e)} style={{ background: 'none', border: '1px solid #7C8CF8', color: '#7C8CF8', borderRadius: 3, padding: '3px 8px', fontSize: 11, fontWeight: 600 }}>Settle</button>
                                           )}
                                           {canSettleDebt && isActiveDebt && (
-                                            <button onClick={() => openIncreaseDebt(e)} style={{ background: 'none', border: '1px solid #B48CFF', color: '#B48CFF', borderRadius: 3, padding: '3px 8px', fontSize: 11, fontWeight: 600 }}>Add to debt</button>
+                                            <button onClick={() => openIncreaseDebt(e)} style={{ background: 'none', border: '1px solid #7C8CF8', color: '#7C8CF8', borderRadius: 3, padding: '3px 8px', fontSize: 11, fontWeight: 600 }}>Add to debt</button>
                                           )}
                                           {canSettleDebt && ((isDirectSale && saleBalanceDue > 0.001) || (isActiveDebt && debtBalanceDue > 0.001)) && (
                                             <button onClick={() => openRecordPayment(e)} style={{ background: 'none', border: '1px solid var(--blue)', color: 'var(--blue)', borderRadius: 3, padding: '3px 8px', fontSize: 11, fontWeight: 600 }}>Record payment</button>
@@ -3470,9 +3470,9 @@ function DebtsSection({
               ].map((d) => (
                 <button type="button" key={d.key} onClick={() => setForm((f) => ({ ...f, direction: d.key }))} style={{
                   padding: '10px 12px', borderRadius: 4, cursor: 'pointer',
-                  border: `1.5px solid ${form.direction === d.key ? '#B48CFF' : 'var(--paper-line)'}`,
-                  background: form.direction === d.key ? '#B48CFF1a' : 'transparent',
-                  color: form.direction === d.key ? '#B48CFF' : 'var(--slate)', fontWeight: 600, fontSize: 13,
+                  border: `1.5px solid ${form.direction === d.key ? '#7C8CF8' : 'var(--paper-line)'}`,
+                  background: form.direction === d.key ? '#7C8CF81a' : 'transparent',
+                  color: form.direction === d.key ? '#7C8CF8' : 'var(--slate)', fontWeight: 600, fontSize: 13,
                 }}>
                   {d.label}
                 </button>
@@ -3561,10 +3561,10 @@ function DebtsSection({
                     <td>
                       <span style={{ display: 'flex', gap: 6, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
                         {canSettleDebt && (
-                          <button onClick={() => onSettle(e)} style={{ background: 'none', border: '1px solid #B48CFF', color: '#B48CFF', borderRadius: 3, padding: '3px 8px', fontSize: 11, fontWeight: 600 }}>Settle</button>
+                          <button onClick={() => onSettle(e)} style={{ background: 'none', border: '1px solid #7C8CF8', color: '#7C8CF8', borderRadius: 3, padding: '3px 8px', fontSize: 11, fontWeight: 600 }}>Settle</button>
                         )}
                         {canSettleDebt && (
-                          <button onClick={() => onIncreaseDebt(e)} style={{ background: 'none', border: '1px solid #B48CFF', color: '#B48CFF', borderRadius: 3, padding: '3px 8px', fontSize: 11, fontWeight: 600 }}>Add to debt</button>
+                          <button onClick={() => onIncreaseDebt(e)} style={{ background: 'none', border: '1px solid #7C8CF8', color: '#7C8CF8', borderRadius: 3, padding: '3px 8px', fontSize: 11, fontWeight: 600 }}>Add to debt</button>
                         )}
                         {canSettleDebt && balanceDue > 0.001 && (
                           <button onClick={() => onRecordPayment(e)} style={{ background: 'none', border: '1px solid var(--blue)', color: 'var(--blue)', borderRadius: 3, padding: '3px 8px', fontSize: 11, fontWeight: 600 }}>Record payment</button>

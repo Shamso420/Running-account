@@ -1,15 +1,15 @@
 @import url('https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,400;8..60,600;8..60,700&family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap');
 
 :root {
-  --ink: #E7ECF3;
-  --paper: #0A0C10;
-  --paper-line: #232A36;
-  --card: #12151C;
-  --gold: #F0B429;
-  --coral: #FF5C7A;
-  --green: #34D399;
-  --blue: #2DE2E6;
-  --slate: #7C8AA3;
+  --ink: #E8EEF7;
+  --paper: #0B1220;
+  --paper-line: #1E2A3F;
+  --card: #111A2B;
+  --gold: #E5A93D;
+  --coral: #E5534B;
+  --green: #22B07D;
+  --blue: #3D8BFD;
+  --slate: #8A97AD;
 }
 
 * { box-sizing: border-box; }
@@ -19,15 +19,6 @@ body {
   background: var(--paper);
   color: var(--ink);
   font-family: 'Inter', -apple-system, sans-serif;
-}
-
-body::before {
-  content: '';
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  z-index: -1;
-  background-image: repeating-linear-gradient(0deg, rgba(45, 226, 230, 0.02) 0px, rgba(45, 226, 230, 0.02) 1px, transparent 1px, transparent 3px);
 }
 
 h1, h2, h3 { font-family: 'Space Grotesk', sans-serif; margin: 0; letter-spacing: -0.005em; }
@@ -50,7 +41,7 @@ input, select {
 input:focus, select:focus {
   outline: none;
   border-color: var(--blue);
-  box-shadow: 0 0 0 3px rgba(45, 226, 230, 0.18);
+  box-shadow: 0 0 0 3px rgba(61, 139, 253, 0.18);
 }
 
 button {
@@ -87,10 +78,6 @@ tbody tr:nth-child(even) {
 }
 tbody tr:nth-child(odd) {
   background: var(--card);
-}
-
-@media print {
-  body::before { display: none; }
 }
 
 /* Dashboard shell: sidebar nav on desktop, a horizontal top bar on
@@ -157,10 +144,10 @@ tbody tr:nth-child(odd) {
 .hud-c2::before { top: -1px; right: -1px; border-top: 2px solid var(--hud-c, var(--blue)); border-right: 2px solid var(--hud-c, var(--blue)); }
 .hud-c2::after { bottom: -1px; left: -1px; border-bottom: 2px solid var(--hud-c, var(--blue)); border-left: 2px solid var(--hud-c, var(--blue)); }
 
-.hud-sweep { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 1; }
+.hud-sweep { display: none; position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 1; }
 .hud-sweep::before {
   content: ''; position: absolute; top: 0; bottom: 0; width: 40%; left: -50%;
-  background: linear-gradient(90deg, transparent, rgba(45, 226, 230, 0.08), transparent);
+  background: linear-gradient(90deg, transparent, rgba(61, 139, 253, 0.08), transparent);
   animation: hudSweepMove 2.4s ease-out 1;
 }
 @keyframes hudSweepMove { from { left: -50%; } to { left: 110%; } }
@@ -168,7 +155,7 @@ tbody tr:nth-child(odd) {
 .hud-bar {
   display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;
   border: 1px solid var(--paper-line); border-radius: 4px; padding: 10px 16px; margin-bottom: 20px;
-  background: linear-gradient(180deg, rgba(45, 226, 230, 0.05), transparent);
+  background: linear-gradient(180deg, rgba(61, 139, 253, 0.05), transparent);
   font-family: 'IBM Plex Mono', monospace; font-size: 11px; letter-spacing: 0.06em; color: var(--slate);
 }
 .hud-bar .hud-left { display: flex; align-items: center; gap: 8px; color: var(--blue); }
@@ -180,16 +167,15 @@ tbody tr:nth-child(odd) {
   animation: hudPulseDot 2s ease-out infinite;
 }
 @keyframes hudPulseDot {
-  0% { box-shadow: 0 0 0 0 rgba(45, 226, 230, 0.55); }
-  70% { box-shadow: 0 0 0 8px rgba(45, 226, 230, 0); }
-  100% { box-shadow: 0 0 0 0 rgba(45, 226, 230, 0); }
+  0% { box-shadow: 0 0 0 0 rgba(61, 139, 253, 0.55); }
+  70% { box-shadow: 0 0 0 8px rgba(61, 139, 253, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(61, 139, 253, 0); }
 }
 
 .hud-ring {
   width: 68px; height: 68px; border-radius: 50%; margin: 0 auto 8px; position: relative;
   background: conic-gradient(var(--ring-c, var(--blue)) 0deg, var(--ring-c, var(--blue)) var(--ring-deg, 270deg), rgba(255, 255, 255, 0.06) var(--ring-deg, 270deg));
   display: flex; align-items: center; justify-content: center;
-  filter: drop-shadow(0 0 5px color-mix(in srgb, var(--ring-c, var(--blue)) 45%, transparent));
 }
 .hud-ring::before { content: ''; position: absolute; inset: 5px; border-radius: 50%; background: var(--card); }
 .hud-ring-dot { position: absolute; top: 3px; left: 50%; transform: translateX(-50%); width: 5px; height: 5px; border-radius: 50%; }

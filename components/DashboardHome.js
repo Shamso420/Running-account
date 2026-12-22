@@ -11,7 +11,7 @@ function HudRing({ label, value, color, deg, icon }) {
   return (
     <div style={{ textAlign: 'center' }}>
       <div className="hud-ring" style={{ '--ring-c': color, '--ring-deg': `${deg}deg` }}>
-        <span className="hud-ring-dot" style={{ background: color, boxShadow: `0 0 6px 1px ${color}` }} />
+        <span className="hud-ring-dot" style={{ background: color }} />
         <span className="hud-ring-icon" style={{ color }}>{icon}</span>
       </div>
       <div style={{ fontFamily: "'IBM Plex Mono', monospace", fontSize: 9.5, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--slate)', marginBottom: 4 }}>{label}</div>
@@ -123,10 +123,10 @@ export default function DashboardHome({
               <YAxis tick={CHART_TICK} tickFormatter={(v) => `$${v}`} axisLine={false} tickLine={false} />
               <Tooltip formatter={(v) => fmtUSD(v)} cursor={{ fill: 'rgba(255,255,255,0.04)' }} {...CHART_TOOLTIP_PROPS} />
               <Legend wrapperStyle={CHART_LEGEND_STYLE} />
-              <Bar dataKey="income" name="Income" fill="#34D399" radius={[4, 4, 0, 0]} maxBarSize={14} />
-              <Bar dataKey="expense" name="Expense" fill="#FF5C7A" radius={[4, 4, 0, 0]} maxBarSize={14} />
-              <Bar dataKey="investment" name="Investment" fill="#F0B429" radius={[4, 4, 0, 0]} maxBarSize={14} />
-              <Bar dataKey="sale" name="Sale profit" fill="#2DE2E6" radius={[4, 4, 0, 0]} maxBarSize={14} />
+              <Bar dataKey="income" name="Income" fill="#22B07D" radius={[4, 4, 0, 0]} maxBarSize={14} />
+              <Bar dataKey="expense" name="Expense" fill="#E5534B" radius={[4, 4, 0, 0]} maxBarSize={14} />
+              <Bar dataKey="investment" name="Investment" fill="#E5A93D" radius={[4, 4, 0, 0]} maxBarSize={14} />
+              <Bar dataKey="sale" name="Sale profit" fill="#3D8BFD" radius={[4, 4, 0, 0]} maxBarSize={14} />
             </BarChart>
           </ResponsiveContainer>
         </DashCard>
@@ -182,7 +182,7 @@ export default function DashboardHome({
                 <XAxis dataKey="month" tick={CHART_TICK} axisLine={false} tickLine={false} />
                 <YAxis tick={CHART_TICK} tickFormatter={(v) => `$${v}`} axisLine={false} tickLine={false} />
                 <Tooltip formatter={(v) => fmtUSD(v)} {...CHART_TOOLTIP_PROPS} />
-                <Line type="monotone" dataKey="net" name="Net position" stroke="#F0B429" strokeWidth={2} dot={{ r: 3 }} />
+                <Line type="monotone" dataKey="net" name="Net position" stroke="#E5A93D" strokeWidth={2} dot={{ r: 3 }} />
               </LineChart>
             </ResponsiveContainer>
           )}
@@ -200,8 +200,8 @@ export default function DashboardHome({
                 <YAxis tick={CHART_TICK} tickFormatter={(v) => `$${v}`} axisLine={false} tickLine={false} />
                 <Tooltip formatter={(v) => fmtUSD(v)} {...CHART_TOOLTIP_PROPS} />
                 <Legend wrapperStyle={CHART_LEGEND_STYLE} />
-                <Line type="monotone" dataKey="income" name="Income" stroke="#34D399" strokeWidth={2} dot={{ r: 3 }} />
-                <Line type="monotone" dataKey="expense" name="Expense" stroke="#FF5C7A" strokeWidth={2} dot={{ r: 3 }} />
+                <Line type="monotone" dataKey="income" name="Income" stroke="#22B07D" strokeWidth={2} dot={{ r: 3 }} />
+                <Line type="monotone" dataKey="expense" name="Expense" stroke="#E5534B" strokeWidth={2} dot={{ r: 3 }} />
               </LineChart>
             </ResponsiveContainer>
           )}
