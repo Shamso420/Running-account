@@ -70,7 +70,7 @@ export default function MobileHome({
     // The page's <main> pads its content; this pulls the header out to the screen edges.
     <div style={{ margin: '-28px -24px 0' }}>
       <div style={{
-        background: 'radial-gradient(120% 90% at 100% 0%, rgba(45,226,230,0.22) 0%, transparent 60%), radial-gradient(90% 80% at 0% 100%, rgba(240,180,41,0.14) 0%, transparent 60%), var(--card)',
+        background: 'radial-gradient(120% 90% at 100% 0%, rgba(61,139,253,0.22) 0%, transparent 60%), radial-gradient(90% 80% at 0% 100%, rgba(229,169,61,0.14) 0%, transparent 60%), var(--card)',
         borderBottom: '1px solid var(--paper-line)', borderRadius: '0 0 36px 36px', padding: '18px 16px 18px', color: 'var(--ink)',
       }}>
         {topBar}

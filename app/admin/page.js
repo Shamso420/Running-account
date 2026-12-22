@@ -146,7 +146,7 @@ export default function AdminPage() {
 
       <main style={{ maxWidth: 1080, margin: '0 auto', padding: '28px 24px 80px' }}>
         {error && (
-          <div style={{ background: 'rgba(255,92,122,0.1)', border: '1px solid var(--coral)', color: 'var(--coral)', borderRadius: 4, padding: '12px 16px', fontSize: 13, marginBottom: 24 }}>
+          <div style={{ background: 'rgba(229,83,75,0.1)', border: '1px solid var(--coral)', color: 'var(--coral)', borderRadius: 4, padding: '12px 16px', fontSize: 13, marginBottom: 24 }}>
             {error}
           </div>
         )}
