@@ -1,43 +1,33 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { supabase } from '../lib/supabaseClient';
 
-const RATE = 89000;
+import { useLang, LanguageToggle } from '../lib/i18n';
+import { CONTACT_WHATSAPP, waLink } from '../lib/whatsapp';
 
+// Sample rows for the hero card. Amounts are in USD; LBP is shown next to them.
 const SAMPLE = [
-  { tag: 'income', label: 'Income', cat: 'Salary', amt: '+ $1,200.00', delay: 0, usd: 1200 },
-  { tag: 'expense', label: 'Expense', cat: 'Dispatch cash — Ahmad', amt: '\u2212 1,780,000 LBP', delay: 650, usd: -1780000 / RATE },
-  { tag: 'invest', label: 'Invest', cat: 'Gold, 2g', amt: '\u2212 $340.00', delay: 1300, usd: -340 },
-  { tag: 'profit', label: 'Profit', cat: 'Sale — used generator', amt: '+ 4,500,000 LBP', delay: 1950, usd: 4500000 / RATE },
+  { key: 'demo.row1', status: 'overdue', usd: 45, delay: 0 },
+  { key: 'demo.row2', status: 'partial', usd: 150, delay: 450 },
+  { key: 'demo.row3', status: 'due', usd: 20, delay: 900 },
+  { key: 'demo.row4', status: 'overdue', usd: 18, delay: 1350 },
 ];
-
-const TICKER_ITEMS = [
-  { label: '1 USD', val: '89,000 LBP', dir: '' },
-  { label: 'DISPATCH CASH', val: 'reconciled daily', dir: '' },
-  { label: '1 USD', val: '89,050 LBP', dir: 'up' },
-  { label: 'RENT', val: 'due, not yet paid', dir: '' },
-  { label: '1 USD', val: '88,970 LBP', dir: 'down' },
-  { label: 'GOLD, 1G', val: '$84.10', dir: 'up' },
-];
+const SAMPLE_TOTAL = SAMPLE.reduce((s, r) => s + r.usd, 0);
+const TICKER_KEYS = ['ticker.1', 'ticker.2', 'ticker.3', 'ticker.4', 'ticker.5'];
 
 function fmtUsd(v) {
-  const s = v < 0 ? '-' : '';
-  return s + '$' + Math.abs(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-}
-function fmtLbp(v) {
-  return Math.round(v).toLocaleString('en-US') + ' LBP';
+  return '$' + Math.abs(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
 export default function Home() {
   const router = useRouter();
+  const { t, lang } = useLang();
   const [session, setSession] = useState(undefined); // undefined = checking, null = show landing
-  const rowsRef = useRef(null);
-  const netUsdRef = useRef(null);
-  const netLbpRef = useRef(null);
-  const dateRef = useRef(null);
+  const [cycle, setCycle] = useState(0);
+  const [today, setToday] = useState('');
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
@@ -47,49 +37,14 @@ export default function Home() {
   }, [router]);
 
   useEffect(() => {
-    if (session !== null) return; // only run landing effects once we know we're showing it
+    setToday(new Date().toLocaleDateString(lang === 'ar' ? 'ar-LB' : 'en-US', { day: '2-digit', month: 'short', year: 'numeric' }));
+  }, [lang]);
 
-    if (dateRef.current) {
-      dateRef.current.textContent = new Date().toLocaleDateString('en-US', { day: '2-digit', month: 'short', year: 'numeric' });
-    }
+  useEffect(() => {
+    if (session !== null) return undefined; // only run landing effects once we know we're showing it
 
-    let timeouts = [];
-    function playLedger() {
-      if (!rowsRef.current) return;
-      rowsRef.current.innerHTML = '';
-      let running = 0;
-      netUsdRef.current.textContent = fmtUsd(0);
-      netLbpRef.current.textContent = fmtLbp(0);
-      netUsdRef.current.classList.remove('neg');
-
-      SAMPLE.forEach((row) => {
-        const t = setTimeout(() => {
-          if (!rowsRef.current) return;
-          const el = document.createElement('div');
-          el.className = 'ledger-row';
-          el.innerHTML = `
-            <span class="tag ${row.tag}">${row.label}</span>
-            <span class="cat">${row.cat}</span>
-            <span class="amt" style="color:${row.amt.startsWith('+') ? 'var(--green)' : 'var(--coral)'}">${row.amt}</span>
-          `;
-          rowsRef.current.appendChild(el);
-          running += row.usd;
-          netUsdRef.current.textContent = fmtUsd(running);
-          netUsdRef.current.classList.toggle('neg', running < 0);
-          netLbpRef.current.textContent = fmtLbp(running * RATE);
-        }, row.delay);
-        timeouts.push(t);
-      });
-    }
-
-    playLedger();
-    const interval = setInterval(playLedger, 7000);
-
-    const track = document.getElementById('tickerTrack');
-    if (track) {
-      const row = TICKER_ITEMS.map((b) => `<span>${b.label} <span class="${b.dir}">${b.val}</span></span>`).join('');
-      track.innerHTML = row + row;
-    }
+    // Replay the hero card's rows every few seconds.
+    const interval = setInterval(() => setCycle((c) => c + 1), 7000);
 
     const targets = document.querySelectorAll('.reveal, .reveal-stagger');
     let io;
@@ -105,13 +60,12 @@ export default function Home() {
         },
         { threshold: 0.15, rootMargin: '0px 0px -8% 0px' }
       );
-      targets.forEach((t) => io.observe(t));
+      targets.forEach((el) => io.observe(el));
     } else {
-      targets.forEach((t) => t.classList.add('in'));
+      targets.forEach((el) => el.classList.add('in'));
     }
 
     return () => {
-      timeouts.forEach(clearTimeout);
       clearInterval(interval);
       if (io) io.disconnect();
     };
@@ -189,7 +143,7 @@ export default function Home() {
         .lp .ledger-head .title { font-family: 'Space Grotesk', sans-serif; font-size: 15px; font-weight: 600; }
         .lp .ledger-head .date { font-family: 'IBM Plex Mono', monospace; font-size: 11px; color: var(--slate); }
         .lp .ledger-rows { min-height: 168px; }
-        .lp .ledger-row { display: grid; grid-template-columns: 74px 1fr auto; gap: 10px; align-items: baseline; padding: 7px 0; border-bottom: 1px dashed var(--paper-line); font-size: 13px; opacity: 0; transform: translateY(4px); animation: rowIn 0.45s ease forwards; }
+        .lp .ledger-row { display: grid; grid-template-columns: 78px 1fr auto; gap: 10px; align-items: baseline; padding: 7px 0; border-bottom: 1px dashed var(--paper-line); font-size: 13px; opacity: 0; transform: translateY(4px); animation: rowIn 0.45s ease forwards; }
         .lp .ledger-row .tag { font-family: 'IBM Plex Mono', monospace; font-size: 10px; text-transform: uppercase; letter-spacing: 0.05em; font-weight: 600; padding: 2px 6px; border-radius: 3px; width: fit-content; }
         .lp .ledger-row .cat { color: var(--ink); }
         .lp .ledger-row .amt { font-family: 'IBM Plex Mono', monospace; font-weight: 500; white-space: nowrap; }
@@ -197,6 +151,17 @@ export default function Home() {
         .lp .tag.expense { color: var(--coral); background: rgba(176,70,63,0.1); }
         .lp .tag.invest { color: var(--gold); background: rgba(184,137,76,0.12); }
         .lp .tag.profit { color: var(--blue); background: rgba(76,122,158,0.1); }
+        .lp .tag.overdue { color: var(--coral); background: rgba(229,83,75,0.12); }
+        .lp .tag.partial { color: var(--gold); background: rgba(229,169,61,0.14); }
+        .lp .tag.due { color: var(--blue); background: rgba(61,139,253,0.12); }
+        .lp .btn-wa { background: #1FAF5A; color: #fff; }
+        .lp .ticker-track span.dot { color: var(--gold); }
+        html[lang="ar"] .lp .eyebrow, html[lang="ar"] .lp .section-label, html[lang="ar"] .lp .brandmark .tag,
+        html[lang="ar"] .lp .ticker-track, html[lang="ar"] .lp .ledger-row .tag, html[lang="ar"] .lp .ledger-total .label {
+          font-family: 'IBM Plex Sans Arabic', sans-serif; letter-spacing: 0; text-transform: none;
+        }
+        html[lang="ar"] .lp .hero h1 { line-height: 1.3; }
+        html[dir="rtl"] .lp .ticker-track { animation-direction: reverse; }
         @keyframes rowIn { to { opacity: 1; transform: translateY(0); } }
 
         .lp .ledger-total { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--paper-line); display: flex; justify-content: space-between; align-items: baseline; }
@@ -246,7 +211,7 @@ export default function Home() {
         .lp .cta-band p { color: #3A4658; font-size: 14px; margin-top: 8px; }
         .lp .cta-band .btn-primary { background: var(--gold); color: #0B1220; }
 
-        .lp footer { max-width: 1080px; margin: 0 auto; padding: 28px 24px 44px; display: flex; justify-content: space-between; color: var(--slate); font-size: 12px; border-top: 1px solid var(--paper-line); }
+        .lp footer { max-width: 1080px; margin: 0 auto; padding: 28px 24px 44px; display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; color: var(--slate); font-size: 12px; border-top: 1px solid var(--paper-line); }
 
         @media (max-width: 820px) {
           .lp .stage { min-height: unset; }
@@ -270,45 +235,58 @@ export default function Home() {
           <header className="site">
             <div className="brandmark">
               <span className="name">The Running Account</span>
-              <span className="tag">Ledger No. 02</span>
+              <span className="tag">by a1nnovate</span>
             </div>
             <nav className="navlinks">
-              <a href="#how">How it works</a>
-              <a href="#track">What it tracks</a>
-              <Link className="btn btn-ghost" href="/login">Log in</Link>
+              <a href="#how">{t('nav.how')}</a>
+              <a href="#track">{t('nav.features')}</a>
+              <LanguageToggle />
+              <Link className="btn btn-ghost" href="/login">{t('nav.login')}</Link>
             </nav>
           </header>
 
-          <div className="ticker">
-            <div className="ticker-track" id="tickerTrack" />
+          <div className="ticker" aria-hidden="true">
+            <div className="ticker-track">
+              {[...TICKER_KEYS, ...TICKER_KEYS].map((k, i) => (
+                <span key={i}><span className="dot">●</span> {t(k)}</span>
+              ))}
+            </div>
           </div>
 
           <section className="hero">
             <div>
-              <div className="eyebrow">Personal &amp; small business ledger — Lebanon</div>
-              <h1>
-                <span className="line"><span>Know your real numbers,</span></span>
-                <span className="line"><span>in a currency that won&rsquo;t sit still.</span></span>
+              <div className="eyebrow">{t('hero.eyebrow')}</div>
+              <h1 key={lang}>
+                <span className="line"><span>{t('hero.line1')}</span></span>
+                <span className="line"><span>{t('hero.line2')}</span></span>
               </h1>
-              <p className="sub">Log income, expenses, investments and sale profit by hand — in LBP or USD — and watch your true position take shape, month by month. No auto-fill, no assumptions. Just what you actually entered.</p>
+              <p className="sub">{t('hero.sub')}</p>
               <div className="ctas">
-                <Link className="btn btn-primary" href="/login">Log in</Link>
-                <Link className="btn btn-ghost" href="/login">Create an account</Link>
+                <Link className="btn btn-primary" href="/login?mode=signup">{t('cta.signup')}</Link>
+                <Link className="btn btn-ghost" href="/login">{t('cta.login')}</Link>
+                {CONTACT_WHATSAPP && (
+                  <a className="btn btn-wa" href={waLink(CONTACT_WHATSAPP)} target="_blank" rel="noopener noreferrer">{t('cta.whatsapp')}</a>
+                )}
               </div>
             </div>
 
             <div className="ledger-card">
               <div className="ledger-head">
-                <span className="title">Today&rsquo;s entries</span>
-                <span className="date mono" ref={dateRef} />
+                <span className="title">{t('demo.title')}</span>
+                <span className="date mono">{today}</span>
               </div>
-              <div className="ledger-rows" ref={rowsRef} />
+              <div className="ledger-rows" key={cycle}>
+                {SAMPLE.map((row) => (
+                  <div key={row.key} className="ledger-row" style={{ animationDelay: `${row.delay}ms` }}>
+                    <span className={`tag ${row.status}`}>{t(`demo.${row.status}`)}</span>
+                    <span className="cat">{t(row.key)}</span>
+                    <span className="amt" style={{ color: row.status === 'overdue' ? 'var(--coral)' : 'var(--ink)' }}>{fmtUsd(row.usd)}</span>
+                  </div>
+                ))}
+              </div>
               <div className="ledger-total">
-                <span className="label">Net today</span>
-                <span>
-                  <span className="value" ref={netUsdRef}>$0</span>
-                  <span className="sub-value" ref={netLbpRef}>0 LBP</span>
-                </span>
+                <span className="label">{t('demo.total')}</span>
+                <span className="value" style={{ color: 'var(--gold)' }}>{fmtUsd(SAMPLE_TOTAL)}</span>
               </div>
             </div>
           </section>
@@ -316,75 +294,72 @@ export default function Home() {
 
         <section className="divider why reveal">
           <div>
-            <div className="section-label">Why manual</div>
-            <h2>Habits drift.<br />Entries don&rsquo;t.</h2>
+            <div className="section-label">{t('why.label')}</div>
+            <h2>{t('why.title')}</h2>
           </div>
-          <p>Recurring auto-logged transactions assume rent is always on time and salaries never change — in Lebanon, neither is true. The Running Account has no automation to log a transaction for you. Every entry is typed in by the person who made it, when they made it, so the ledger reflects what actually happened, not a template of what usually does.</p>
+          <p>{t('why.body')}</p>
         </section>
 
         <section className="divider" id="track">
-          <div className="section-label reveal">What it tracks</div>
-          <h2 className="reveal" style={{ fontSize: 28, fontWeight: 600 }}>Four kinds of movement</h2>
+          <div className="section-label reveal">{t('feat.label')}</div>
+          <h2 className="reveal" style={{ fontSize: 28, fontWeight: 600 }}>{t('feat.title')}</h2>
           <div className="tracks-grid reveal-stagger">
-            <div className="track-card income">
-              <div className="k" style={{ color: 'var(--green)' }}>Income</div>
-              <div className="d">Salary, side work, anything coming in.</div>
-            </div>
             <div className="track-card expense">
-              <div className="k" style={{ color: 'var(--coral)' }}>Expenses</div>
-              <div className="d">Rent, dispatch cash, day-to-day spend.</div>
-            </div>
-            <div className="track-card invest">
-              <div className="k" style={{ color: 'var(--gold)' }}>Investments</div>
-              <div className="d">Money put into stocks, gold, a stake in something.</div>
+              <div className="k" style={{ color: 'var(--coral)' }}>{t('feat.debts.k')}</div>
+              <div className="d">{t('feat.debts.d')}</div>
             </div>
             <div className="track-card profit">
-              <div className="k" style={{ color: 'var(--blue)' }}>Sale profit</div>
-              <div className="d">What you cleared when something was sold.</div>
+              <div className="k" style={{ color: 'var(--blue)' }}>{t('feat.invoices.k')}</div>
+              <div className="d">{t('feat.invoices.d')}</div>
+            </div>
+            <div className="track-card income">
+              <div className="k" style={{ color: 'var(--green)' }}>{t('feat.staff.k')}</div>
+              <div className="d">{t('feat.staff.d')}</div>
+            </div>
+            <div className="track-card invest">
+              <div className="k" style={{ color: 'var(--gold)' }}>{t('feat.stock.k')}</div>
+              <div className="d">{t('feat.stock.d')}</div>
             </div>
           </div>
         </section>
 
         <section className="divider" id="how">
-          <div className="section-label reveal">How it works</div>
-          <h2 className="reveal" style={{ fontSize: 28, fontWeight: 600 }}>Three steps, every time</h2>
+          <div className="section-label reveal">{t('how.label')}</div>
+          <h2 className="reveal" style={{ fontSize: 28, fontWeight: 600 }}>{t('how.title')}</h2>
           <div className="steps reveal-stagger">
-            <div className="step">
-              <div className="num">01</div>
-              <h3>Log an entry</h3>
-              <p>Pick a type, a category, an amount in LBP or USD. Takes seconds, no fields you don&rsquo;t need.</p>
-            </div>
-            <div className="step">
-              <div className="num">02</div>
-              <h3>See it by month</h3>
-              <p>Every entry lands in its month&rsquo;s ledger — open one to see the daily detail and category split.</p>
-            </div>
-            <div className="step">
-              <div className="num">03</div>
-              <h3>Watch the trend</h3>
-              <p>Net position and income-vs-expense lines build over time, so drift is visible before it&rsquo;s a problem.</p>
-            </div>
+            {[1, 2, 3].map((n) => (
+              <div className="step" key={n}>
+                <div className="num">0{n}</div>
+                <h3>{t(`how.${n}.t`)}</h3>
+                <p>{t(`how.${n}.d`)}</p>
+              </div>
+            ))}
           </div>
         </section>
 
         <section className="divider reveal">
           <div className="cta-band">
             <div>
-              <h2>Start your ledger.</h2>
-              <p>Free to use. Your entries are private to your account.</p>
+              <h2>{t('band.title')}</h2>
+              <p>{t('band.sub')}</p>
             </div>
-            <Link className="btn btn-primary" href="/login">Create an account</Link>
+            <span style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+              <Link className="btn btn-primary" href="/login?mode=signup">{t('cta.signup')}</Link>
+              {CONTACT_WHATSAPP && (
+                <a className="btn btn-wa" href={waLink(CONTACT_WHATSAPP)} target="_blank" rel="noopener noreferrer">{t('cta.whatsapp')}</a>
+              )}
+            </span>
           </div>
         </section>
 
         <footer>
-          <span>The Running Account</span>
+          <span>The Running Account · a1nnovate</span>
           <span style={{ display: 'flex', gap: 16 }}>
-            <Link href="/privacy" style={{ color: 'var(--slate)' }}>Privacy</Link>
-            <Link href="/terms" style={{ color: 'var(--slate)' }}>Terms</Link>
-            <Link href="/cookies" style={{ color: 'var(--slate)' }}>Cookies</Link>
+            <Link href="/privacy" style={{ color: 'var(--slate)' }}>{t('footer.privacy')}</Link>
+            <Link href="/terms" style={{ color: 'var(--slate)' }}>{t('footer.terms')}</Link>
+            <Link href="/cookies" style={{ color: 'var(--slate)' }}>{t('footer.cookies')}</Link>
           </span>
-          <span>Rate held at 89,000 LBP / USD</span>
+          <span>{t('footer.prices')}</span>
         </footer>
       </div>
     </>

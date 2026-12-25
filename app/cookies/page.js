@@ -11,7 +11,7 @@ const li = { marginBottom: 6 };
 
 export default function CookiesPage() {
   return (
-    <LegalLayout eyebrow="Ledger No. 02" title="Cookie Policy" updated="October 20, 2026">
+    <LegalLayout eyebrow="The Running Account" title="Cookie Policy" updated="December 25, 2026">
       <p style={p}>
         The Running Account does not use cookies for tracking, advertising, or analytics. We don't show a cookie
         consent banner because we don't set any cookies that would require one.
@@ -19,11 +19,11 @@ export default function CookiesPage() {
 
       <h2 style={h2}>What we do use</h2>
       <p style={p}>
-        The Service uses two kinds of browser storage — neither is a cookie, and both are strictly necessary for
-        the app to function:
+        The Service uses browser storage, not cookies, for the following. None of it tracks you:
       </p>
       <ul style={ul}>
         <li style={li}><strong>Local storage</strong> — keeps you signed in between visits, managed by our authentication provider, Supabase.</li>
+        <li style={li}><strong>Local storage, preferences</strong>: remembers the language you picked (English or Arabic) and whether you keep the side menu open.</li>
         <li style={li}><strong>Session storage</strong> — remembers which role (Admin / Entry / Viewer) you selected on a shared-login account, for the current browser tab only. It's cleared automatically when you close the tab.</li>
       </ul>
       <p style={p}>
@@ -38,8 +38,9 @@ export default function CookiesPage() {
 
       <h2 style={h2}>If this changes</h2>
       <p style={p}>
-        If we ever add analytics, advertising, or anything else that sets cookies, we'll update this policy and
-        add a consent banner before any non-essential cookie is set.
+        Our visit counts (Vercel Web Analytics, described in the Privacy Policy) set no cookies. If we ever add
+        anything that sets cookies, we'll update this policy and add a consent banner before any non-essential
+        cookie is set.
       </p>
 
       <h2 style={h2}>Contact</h2>

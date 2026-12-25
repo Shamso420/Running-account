@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { useLang, LanguageToggle } from '../lib/i18n';
 
 // Phone navigation: a dark menu pill on the left, the account avatar on the right.
 // Each opens a sheet. `variant="hero"` sits on the home screen's gradient header;
@@ -43,7 +44,7 @@ function SheetItem({ active, onClick, children, disabled, tone }) {
       onClick={onClick}
       disabled={disabled}
       style={{
-        display: 'block', width: '100%', textAlign: 'left', padding: '12px 14px', border: 'none', borderRadius: 12,
+        display: 'block', width: '100%', textAlign: 'start', padding: '12px 14px', border: 'none', borderRadius: 12,
         background: active ? 'var(--ink)' : 'transparent',
         color: disabled ? 'var(--paper-line)' : active ? 'var(--paper)' : tone || 'var(--ink)',
         fontSize: 15, fontWeight: 500, cursor: disabled ? 'default' : 'pointer',
@@ -57,7 +58,9 @@ function SheetItem({ active, onClick, children, disabled, tone }) {
 export default function MobileNav({
   variant = 'plain', tab, setTab, addLedgerTabs, reportsTabs, moneyTabs, otherTabs,
   email, username, onEditUsername, isAdmin, useRoles, onSwitchRole, onSignOut, onExport, exportDisabled, onAdd,
+  onDeleteAccount,
 }) {
+  const { t: tr } = useLang();
   const [open, setOpen] = useState(null); // null | 'menu' | 'account'
 
   useEffect(() => {
@@ -125,18 +128,18 @@ export default function MobileNav({
               boxShadow: '0 18px 40px rgba(0,0,0,0.5)',
             }}>
               {renderTabs(addLedgerTabs)}
-              <SectionLabel>Reports</SectionLabel>
+              <SectionLabel>{tr('rail.reports')}</SectionLabel>
               {renderTabs(reportsTabs)}
-              <SectionLabel>Money</SectionLabel>
+              <SectionLabel>{tr('rail.money')}</SectionLabel>
               {renderTabs(moneyTabs)}
               <SectionLabel>More</SectionLabel>
               {renderTabs(otherTabs)}
-              <SheetItem disabled={exportDisabled} tone="var(--gold)" onClick={() => { onExport(); setOpen(null); }}>Export CSV</SheetItem>
+              <SheetItem disabled={exportDisabled} tone="var(--gold)" onClick={() => { onExport(); setOpen(null); }}>{tr('rail.export')}</SheetItem>
             </div>
           )}
           {open === 'account' && (
             <div style={{
-              position: 'absolute', top: 54, right: 0, zIndex: 41, width: 'min(300px, 100%)',
+              position: 'absolute', top: 54, insetInlineEnd: 0, zIndex: 41, width: 'min(300px, 100%)',
               background: 'var(--card)', color: 'var(--ink)', border: '1px solid var(--paper-line)', borderRadius: 22, padding: 8,
               boxShadow: '0 18px 40px rgba(0,0,0,0.5)',
             }}>
@@ -145,14 +148,16 @@ export default function MobileNav({
                 {username && <div style={{ fontSize: 15, fontWeight: 600, marginTop: 4 }}>{username}</div>}
                 <div style={{ fontSize: username ? 12 : 14, color: username ? 'var(--slate)' : 'var(--ink)', marginTop: username ? 2 : 4, wordBreak: 'break-all' }}>{email}</div>
               </div>
-              <SheetItem onClick={() => { setOpen(null); onEditUsername(); }}>{username ? 'Change username' : 'Set username'}</SheetItem>
+              <SheetItem onClick={() => { setOpen(null); onEditUsername(); }}>{username ? tr('rail.changeUsername') : tr('rail.setUsername')}</SheetItem>
+              <div style={{ padding: '6px 14px' }}><LanguageToggle /></div>
               {isAdmin && (
                 <Link href="/admin" onClick={() => setOpen(null)} style={{ display: 'block', padding: '12px 14px', color: 'var(--gold)', fontSize: 15, fontWeight: 500, textDecoration: 'none' }}>
-                  Admin view
+                  {tr('rail.admin')}
                 </Link>
               )}
-              {useRoles && <SheetItem onClick={() => { onSwitchRole(); setOpen(null); }}>Switch role</SheetItem>}
-              <SheetItem tone="var(--coral)" onClick={() => { setOpen(null); onSignOut(); }}>Sign out</SheetItem>
+              {useRoles && <SheetItem onClick={() => { onSwitchRole(); setOpen(null); }}>{tr('rail.switchRole')}</SheetItem>}
+              <SheetItem tone="var(--coral)" onClick={() => { setOpen(null); onSignOut(); }}>{tr('rail.signOut')}</SheetItem>
+              {onDeleteAccount && <SheetItem tone="var(--slate)" onClick={() => { setOpen(null); onDeleteAccount(); }}>{tr('rail.deleteAccount')}</SheetItem>}
             </div>
           )}
         </>

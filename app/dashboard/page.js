@@ -10,8 +10,11 @@ import DashboardHome from '../../components/DashboardHome';
 import MobileHome from '../../components/MobileHome';
 import MobileNav from '../../components/MobileNav';
 import UsernameDialog from '../../components/UsernameDialog';
+import DeleteAccountDialog from '../../components/DeleteAccountDialog';
 import { getUsername, displayName } from '../../lib/username';
 import { useMediaQuery, MOBILE_QUERY } from '../../lib/useMediaQuery';
+import { useLang } from '../../lib/i18n';
+import { waLink } from '../../lib/whatsapp';
 import { PIE_COLORS, CHART_TOOLTIP_PROPS } from '../../lib/chartStyle';
 import { RATE, TYPES, CATEGORY_SUGGESTIONS, CUSTOMER_TYPES, PAYMENT_METHODS, FREQUENCIES, saleCollectionStatus, debtCollectionStatus, fmtUSD, fmtLBP, toUsdLbp } from '../../lib/ledgerUtils';
 
@@ -37,6 +40,16 @@ const emptyForm = () => ({
   status: 'active',
   soldPriceUsd: '',
 });
+
+// Rows saved before the "profit" type was renamed to "sale" still carry the
+// old type. They hold the profit itself (no cost), so they read as a Sale with
+// zero cost. Without this they were left out of every total and showed as a
+// minus in red. Nothing is written back to the database.
+function normalizeEntry(e) {
+  return e.type === 'profit' ? { ...e, type: 'sale' } : e;
+}
+
+const TOTAL_KEYS = ['income', 'expense', 'investment', 'sale'];
 
 function saleProfitUsd(e) {
   return Number(e.usd) - Number(e.cost_usd || 0);
@@ -225,6 +238,8 @@ const DEBT_OVERDUE_DAYS = 3;
 
 export default function Dashboard() {
   const router = useRouter();
+  const { t } = useLang();
+  const [deleteOpen, setDeleteOpen] = useState(false);
   const [session, setSession] = useState(undefined); // undefined = loading, null = no session
   const [isAdmin, setIsAdmin] = useState(false);
   const [plan, setPlan] = useState('free');
@@ -299,7 +314,7 @@ export default function Dashboard() {
   const [reportEndDate, setReportEndDate] = useState(new Date().toISOString().slice(0, 10));
   const [monthlyMonth, setMonthlyMonth] = useState(new Date().toISOString().slice(0, 7));
   const entries = useMemo(
-    () => (useRoles && role !== 'admin' ? allEntries.filter((e) => !e.private) : allEntries),
+    () => (useRoles && role !== 'admin' ? allEntries.filter((e) => !e.private) : allEntries).map(normalizeEntry),
     [allEntries, useRoles, role]
   );
   const [loading, setLoading] = useState(true);
@@ -1267,8 +1282,8 @@ export default function Dashboard() {
         // Cost already recovered (plus/minus profit) via the linked Sale entry — don't double count.
       } else if (e.type === 'sale') {
         t.sale += saleProfitUsd(e);
-      } else {
-        t[e.type] += Number(e.usd);
+      } else if (TOTAL_KEYS.includes(e.type)) {
+        t[e.type] += Number(e.usd) || 0;
       }
     });
     const netDebt = debtOwedToMe - debtIOwe;
@@ -1305,7 +1320,7 @@ export default function Dashboard() {
       const key = e.entry_date.slice(0, 7);
       if (!m[key]) m[key] = { month: key, income: 0, expense: 0, investment: 0, sale: 0 };
       if (e.type === 'sale') m[key].sale += saleProfitUsd(e);
-      else m[key][e.type] += Number(e.usd);
+      else if (TOTAL_KEYS.includes(e.type)) m[key][e.type] += Number(e.usd) || 0;
     });
     return Object.values(m).sort((a, b) => a.month.localeCompare(b.month));
   }, [entries]);
@@ -1347,8 +1362,8 @@ export default function Dashboard() {
         // Excluded from month totals for the same reason as the overall totals above.
       } else if (e.type === 'sale') {
         m[key].sale += saleProfitUsd(e);
-      } else {
-        m[key][e.type] += Number(e.usd);
+      } else if (TOTAL_KEYS.includes(e.type)) {
+        m[key][e.type] += Number(e.usd) || 0;
       }
     });
     return Object.values(m)
@@ -1461,7 +1476,7 @@ export default function Dashboard() {
       <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24 }}>
         <div style={{ maxWidth: 360, width: '100%', border: '1px solid var(--paper-line)', borderRadius: 6, padding: 28, background: 'var(--card)' }}>
           <div style={{ fontFamily: "'IBM Plex Mono', monospace", fontSize: 11, letterSpacing: '0.14em', color: 'var(--gold)', textTransform: 'uppercase', marginBottom: 8 }}>
-            Ledger No. 02
+            The Running Account
           </div>
           <h1 style={{ fontSize: 22, marginBottom: 6 }}>Enter your PIN</h1>
           <p style={{ color: 'var(--slate)', fontSize: 13, marginTop: 0, marginBottom: 20 }}>
@@ -1493,25 +1508,26 @@ export default function Dashboard() {
     );
   }
 
+  const tabItem = (key) => ({ key, label: t(`tab.${key}`) });
   const addLedgerTabs = [
-    ...(canAdd ? [{ key: 'add', label: 'Add entry' }] : []),
-    { key: 'ledger', label: 'Ledger' },
+    ...(canAdd ? [tabItem('add')] : []),
+    tabItem('ledger'),
   ];
   const reportsTabs = [
-    { key: 'dashboard', label: 'Dashboard' },
-    { key: 'daily', label: 'Report' },
-    { key: 'monthly', label: 'Monthly' },
-    ...(plan === 'business' ? [{ key: 'goals', label: 'Goals' }] : []),
+    tabItem('dashboard'),
+    tabItem('daily'),
+    tabItem('monthly'),
+    ...(plan === 'business' ? [tabItem('goals')] : []),
   ];
   const moneyTabs = [
-    { key: 'costs', label: 'Costs' },
-    { key: 'wages', label: 'Wages' },
-    { key: 'debts', label: 'Debts' },
-    { key: 'partnerDebts', label: 'Partner Debts' },
+    tabItem('costs'),
+    tabItem('wages'),
+    tabItem('debts'),
+    tabItem('partnerDebts'),
   ];
   const otherTabs = [
-    { key: 'inventory', label: 'Inventory' },
-    { key: 'journal', label: 'Journal' },
+    tabItem('inventory'),
+    tabItem('journal'),
   ];
 
   // Save the display name into the user's profile data; returns an error message or ''.
@@ -1521,6 +1537,9 @@ export default function Dashboard() {
     if (data?.user) setSession((s) => (s ? { ...s, user: data.user } : s));
     return '';
   };
+
+  // On a shared login, only the Admin role may delete the whole account.
+  const canDeleteAccount = !useRoles || role === 'admin';
 
   // Phone home screen's quick "Add expense / Add income": open the form on that type.
   const startAdd = (type) => {
@@ -1534,6 +1553,7 @@ export default function Dashboard() {
     email: session.user.email, username: getUsername(session.user), onEditUsername: () => setUsernameOpen(true), isAdmin, useRoles,
     onSwitchRole: switchRole, onSignOut: signOut, onExport: exportCSV,
     exportDisabled: entries.length === 0, onAdd: cancelEditEntry,
+    onDeleteAccount: canDeleteAccount ? () => setDeleteOpen(true) : undefined,
   };
 
   return (
@@ -1549,6 +1569,14 @@ export default function Dashboard() {
         <MobileNav {...mobileNavProps} variant="plain" />
       </div>
 
+      {deleteOpen && (
+        <DeleteAccountDialog
+          email={session.user.email} shared={useRoles}
+          onClose={() => setDeleteOpen(false)}
+          onDeleted={() => { sessionStorage.removeItem('rat_role'); router.replace('/'); }}
+        />
+      )}
+
       {usernameOpen && (
         <UsernameDialog initial={getUsername(session.user)} onSave={saveUsername} onClose={() => setUsernameOpen(false)} />
       )}
@@ -1561,6 +1589,7 @@ export default function Dashboard() {
           plan={plan} useRoles={useRoles} role={role} isAdmin={isAdmin}
           onSwitchRole={switchRole} onSignOut={signOut} onExport={exportCSV} exportDisabled={entries.length === 0}
           onAdd={cancelEditEntry}
+          onDeleteAccount={canDeleteAccount ? () => setDeleteOpen(true) : undefined}
         />
 
         <div style={{ flex: 1, minWidth: 0 }}>
@@ -1963,7 +1992,7 @@ export default function Dashboard() {
                             </div>
                           )}
                           <div style={{ overflow: 'auto' }}>
-                            <table>
+                            <table className="ledger-table">
                               <thead>
                                 <tr>
                                   {['Date', 'Type', 'Category', 'Where', 'LBP', 'USD', 'Notes', ''].map((h) => <th key={h}>{h}</th>)}
@@ -1985,9 +2014,9 @@ export default function Dashboard() {
                                   const debtStatusColor = debtStatus === 'Settled' ? 'var(--green)' : debtStatus === 'Partial' ? 'var(--gold)' : 'var(--coral)';
                                   return (
                                     <tr key={e.id}>
-                                      <td>{e.entry_date}</td>
-                                      <td><span style={{ color: typeInfo.color, fontWeight: 600 }}>{typeInfo.label}</span></td>
-                                      <td>
+                                      <td data-label="Date">{e.entry_date}</td>
+                                      <td data-label="Type"><span style={{ color: typeInfo.color, fontWeight: 600 }}>{typeInfo.label}</span></td>
+                                      <td data-label="Category" className="lt-wide">
                                         {e.category}
                                         {e.private && (
                                           <span style={{ marginLeft: 6, fontSize: 10, textTransform: 'uppercase', letterSpacing: '0.04em', color: '#7C8CF8', border: '1px solid #7C8CF8', borderRadius: 3, padding: '1px 5px' }}>
@@ -2032,11 +2061,11 @@ export default function Dashboard() {
                                           </div>
                                         )}
                                       </td>
-                                      <td>{e.where_text || '—'}</td>
-                                      <td style={{ fontFamily: "'IBM Plex Mono', monospace" }}>{fmtLBP(e.lbp)}</td>
-                                      <td style={{ fontFamily: "'IBM Plex Mono', monospace" }}>{fmtUSD(e.usd)}</td>
-                                      <td style={{ color: 'var(--slate)' }}>{e.notes || '—'}</td>
-                                      <td>
+                                      <td data-label="Where">{e.where_text || '—'}</td>
+                                      <td data-label="LBP" style={{ fontFamily: "'IBM Plex Mono', monospace" }}>{fmtLBP(e.lbp)}</td>
+                                      <td data-label="USD" style={{ fontFamily: "'IBM Plex Mono', monospace" }}>{fmtUSD(e.usd)}</td>
+                                      <td data-label="Notes" className="lt-notes" style={{ color: 'var(--slate)' }}>{e.notes || '—'}</td>
+                                      <td className="lt-actions">
                                         <span style={{ display: 'flex', gap: 8, alignItems: 'center', justifyContent: 'flex-end', flexWrap: 'wrap' }}>
                                           <button onClick={() => openInvoice(e)} style={{ background: 'none', border: '1px solid var(--blue)', color: 'var(--blue)', borderRadius: 3, padding: '3px 8px', fontSize: 11, fontWeight: 600 }}>Invoice</button>
                                           {canAdd && isActiveAsset && (
@@ -2187,6 +2216,7 @@ export default function Dashboard() {
             canSettleDebt={canSettleDebt} onSettle={settleDebt} onIncreaseDebt={openIncreaseDebt} onRecordPayment={openRecordPayment}
             canDeleteEntry={canDeleteEntry} onEdit={startEditEntry} confirmDeleteId={confirmDeleteId} setConfirmDeleteId={setConfirmDeleteId} onDelete={deleteEntry}
             onOpenCustomerPicker={() => openCustomerPicker('debt')} onClearCustomer={() => clearCustomer('debt')}
+            customers={customers}
           />
         )}
 
@@ -2201,6 +2231,7 @@ export default function Dashboard() {
             canSettleDebt={canSettleDebt} onSettle={settleDebt} onIncreaseDebt={openIncreaseDebt} onRecordPayment={openRecordPayment}
             canDeleteEntry={canDeleteEntry} onEdit={startEditEntry} confirmDeleteId={confirmDeleteId} setConfirmDeleteId={setConfirmDeleteId} onDelete={deleteEntry}
             onOpenCustomerPicker={() => openCustomerPicker('partnerDebt')} onClearCustomer={() => clearCustomer('partnerDebt')}
+            customers={customers}
           />
         )}
 
@@ -3399,9 +3430,19 @@ function DebtsSection({
   openDebts, settledDebts,
   canSettleDebt, onSettle, onIncreaseDebt, onRecordPayment,
   canDeleteEntry, onEdit, confirmDeleteId, setConfirmDeleteId, onDelete,
-  onOpenCustomerPicker, onClearCustomer,
+  onOpenCustomerPicker, onClearCustomer, customers = [],
 }) {
+  const { t } = useLang();
   const [openDebtsFilter, setOpenDebtsFilter] = useState('all');
+  // A WhatsApp chat with the reminder already typed. Uses the customer's saved
+  // phone number when there is one; otherwise WhatsApp asks who to send it to.
+  const reminderLink = (e, balanceDue) => {
+    const customer = e.customer_id ? customers.find((c) => c.id === e.customer_id) : null;
+    const name = (customer?.name || e.where_text || '').trim();
+    const vars = { name, usd: fmtUSD(balanceDue), lbp: fmtLBP(balanceDue * RATE) };
+    const text = name ? t('debt.reminder', vars) : t('debt.reminder.noname', vars);
+    return waLink(customer?.phone || '', text);
+  };
   const todayStr = new Date().toISOString().slice(0, 10);
   const overdueCount = openDebts.filter((e) => daysBetween(todayStr, e.entry_date) > DEBT_OVERDUE_DAYS).length;
   const visibleOpenDebts = openDebtsFilter === 'overdue'
@@ -3531,7 +3572,7 @@ function DebtsSection({
           </div>
         </div>
         {visibleOpenDebts.length === 0 ? <NoData /> : (
-          <table>
+          <table className="ledger-table">
             <thead>
               <tr>{['Date', 'Who', 'Direction', 'Category', 'Amount', 'Balance due', 'Status', ''].map((h) => <th key={h}>{h}</th>)}</tr>
             </thead>
@@ -3544,13 +3585,13 @@ function DebtsSection({
                 const isOverdue = daysOpen > DEBT_OVERDUE_DAYS;
                 return (
                   <tr key={e.id} style={isOverdue ? { background: 'rgba(176,70,63,0.08)' } : undefined}>
-                    <td>{e.entry_date}</td>
-                    <td>{e.where_text || '—'}</td>
-                    <td>{e.debt_direction === 'i_owe' ? 'I owe' : 'Owed to me'}</td>
-                    <td>{e.category}</td>
-                    <td style={{ fontFamily: "'IBM Plex Mono', monospace" }}>{fmtUSD(e.usd)}</td>
-                    <td style={{ fontFamily: "'IBM Plex Mono', monospace" }}>{fmtUSD(balanceDue)}</td>
-                    <td>
+                    <td data-label="Date">{e.entry_date}</td>
+                    <td data-label="Who">{e.where_text || '—'}</td>
+                    <td data-label="Direction">{e.debt_direction === 'i_owe' ? 'I owe' : 'Owed to me'}</td>
+                    <td data-label="Category">{e.category}</td>
+                    <td data-label="Amount" style={{ fontFamily: "'IBM Plex Mono', monospace" }}>{fmtUSD(e.usd)}</td>
+                    <td data-label="Balance due" style={{ fontFamily: "'IBM Plex Mono', monospace" }}>{fmtUSD(balanceDue)}</td>
+                    <td data-label="Status">
                       <span style={{ color: statusColor, fontWeight: 600 }}>{status}</span>
                       {isOverdue && (
                         <span style={{ marginLeft: 6, color: 'var(--coral)', fontWeight: 700, fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
@@ -3558,8 +3599,14 @@ function DebtsSection({
                         </span>
                       )}
                     </td>
-                    <td>
+                    <td className="lt-actions">
                       <span style={{ display: 'flex', gap: 6, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                        {e.debt_direction !== 'i_owe' && balanceDue > 0.001 && (
+                          <a href={reminderLink(e, balanceDue)} target="_blank" rel="noopener noreferrer" title={t('debt.whatsapp.title')}
+                            style={{ border: '1px solid #1FAF5A', color: '#1FAF5A', borderRadius: 3, padding: '3px 8px', fontSize: 11, fontWeight: 600, textDecoration: 'none' }}>
+                            {t('debt.whatsapp')}
+                          </a>
+                        )}
                         {canSettleDebt && (
                           <button onClick={() => onSettle(e)} style={{ background: 'none', border: '1px solid #7C8CF8', color: '#7C8CF8', borderRadius: 3, padding: '3px 8px', fontSize: 11, fontWeight: 600 }}>Settle</button>
                         )}
