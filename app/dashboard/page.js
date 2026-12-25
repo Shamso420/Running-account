@@ -10,6 +10,7 @@ import DashboardHome from '../../components/DashboardHome';
 import MobileHome from '../../components/MobileHome';
 import MobileNav from '../../components/MobileNav';
 import UsernameDialog from '../../components/UsernameDialog';
+import DeleteAccountDialog from '../../components/DeleteAccountDialog';
 import { getUsername, displayName } from '../../lib/username';
 import { useMediaQuery, MOBILE_QUERY } from '../../lib/useMediaQuery';
 import { useLang } from '../../lib/i18n';
@@ -238,6 +239,7 @@ const DEBT_OVERDUE_DAYS = 3;
 export default function Dashboard() {
   const router = useRouter();
   const { t } = useLang();
+  const [deleteOpen, setDeleteOpen] = useState(false);
   const [session, setSession] = useState(undefined); // undefined = loading, null = no session
   const [isAdmin, setIsAdmin] = useState(false);
   const [plan, setPlan] = useState('free');
@@ -1536,6 +1538,9 @@ export default function Dashboard() {
     return '';
   };
 
+  // On a shared login, only the Admin role may delete the whole account.
+  const canDeleteAccount = !useRoles || role === 'admin';
+
   // Phone home screen's quick "Add expense / Add income": open the form on that type.
   const startAdd = (type) => {
     cancelEditEntry();
@@ -1548,6 +1553,7 @@ export default function Dashboard() {
     email: session.user.email, username: getUsername(session.user), onEditUsername: () => setUsernameOpen(true), isAdmin, useRoles,
     onSwitchRole: switchRole, onSignOut: signOut, onExport: exportCSV,
     exportDisabled: entries.length === 0, onAdd: cancelEditEntry,
+    onDeleteAccount: canDeleteAccount ? () => setDeleteOpen(true) : undefined,
   };
 
   return (
@@ -1563,6 +1569,14 @@ export default function Dashboard() {
         <MobileNav {...mobileNavProps} variant="plain" />
       </div>
 
+      {deleteOpen && (
+        <DeleteAccountDialog
+          email={session.user.email} shared={useRoles}
+          onClose={() => setDeleteOpen(false)}
+          onDeleted={() => { sessionStorage.removeItem('rat_role'); router.replace('/'); }}
+        />
+      )}
+
       {usernameOpen && (
         <UsernameDialog initial={getUsername(session.user)} onSave={saveUsername} onClose={() => setUsernameOpen(false)} />
       )}
@@ -1575,6 +1589,7 @@ export default function Dashboard() {
           plan={plan} useRoles={useRoles} role={role} isAdmin={isAdmin}
           onSwitchRole={switchRole} onSignOut={signOut} onExport={exportCSV} exportDisabled={entries.length === 0}
           onAdd={cancelEditEntry}
+          onDeleteAccount={canDeleteAccount ? () => setDeleteOpen(true) : undefined}
         />
 
         <div style={{ flex: 1, minWidth: 0 }}>

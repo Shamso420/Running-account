@@ -89,6 +89,7 @@ function RailItem({ icon, label, active, expanded, onClick, href, chevron, open,
 export default function SideRail({
   tab, setTab, addLedgerTabs, reportsTabs, moneyTabs, otherTabs,
   email, username, onEditUsername, plan, useRoles, role, isAdmin, onSwitchRole, onSignOut, onExport, exportDisabled, onAdd,
+  onDeleteAccount,
 }) {
   const { t } = useLang();
   const [pinned, setPinnedState] = useState(initialPinned);
@@ -207,11 +208,16 @@ export default function SideRail({
               </div>
             )}
           </div>
-          {expanded && <LanguageToggle style={{ margin: '2px 6px 4px', borderRadius: 18 }} />}
+          {expanded && <LanguageToggle style={{ margin: '2px 0 4px', paddingInlineStart: 12, color: 'var(--slate)' }} />}
           <RailItem icon="role" label={username ? t('rail.changeUsername') : t('rail.setUsername')} expanded={expanded} onClick={onEditUsername} />
           {isAdmin && <RailItem href="/admin" icon="admin" label={t('rail.admin')} expanded={expanded} color="var(--gold)" />}
           {useRoles && <RailItem icon="role" label={t('rail.switchRole')} expanded={expanded} onClick={onSwitchRole} />}
           <RailItem icon="signout" label={t('rail.signOut')} expanded={expanded} onClick={onSignOut} />
+          {onDeleteAccount && expanded && (
+            <button type="button" onClick={onDeleteAccount} style={{ background: 'none', border: 'none', color: 'var(--slate)', fontSize: 12, textAlign: 'start', padding: '6px 0 2px', paddingInlineStart: 12, cursor: 'pointer', whiteSpace: 'nowrap' }}>
+              {t('rail.deleteAccount')}
+            </button>
+          )}
         </div>
       </nav>
     </aside>

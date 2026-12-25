@@ -65,14 +65,18 @@ export default function PrivacyPage() {
 
       <h2 style={h2}>Data retention</h2>
       <p style={p}>
-        We keep your data for as long as your account is active. If you'd like your account and data deleted,
-        contact us (below) and we'll remove it.
+        We keep your data for as long as your account is active. You can delete your account yourself at any
+        time: open the menu in the app, choose <strong>Delete account</strong>, and confirm with your password.
+        This removes your account and everything in it straight away, including entries, customers, debts,
+        invoices, stock and goals. It can't be undone, so export a CSV first if you want a copy. On a shared
+        login, only the Admin role can do this. You can also ask us to delete it for you (contact below).
       </p>
 
       <h2 style={h2}>Your rights</h2>
       <p style={p}>
-        You can request access to, correction of, or deletion of your data at any time by contacting us. We'll
-        respond within a reasonable time.
+        You can see, edit and export your data in the app at any time, and delete your account yourself as
+        described above. You can also contact us to ask for a copy, a correction or deletion, and we'll respond
+        within a reasonable time.
       </p>
 
       <h2 style={h2}>Children's privacy</h2>

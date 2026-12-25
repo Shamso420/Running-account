@@ -211,3 +211,5 @@ tbody tr:nth-child(odd) {
   table.ledger-table td.lt-actions { padding-top: 8px; }
   table.ledger-table td.lt-actions > span { justify-content: flex-start !important; width: 100%; }
 }
+
+.lang-switch:hover { opacity: 1 !important; text-decoration: underline; text-underline-offset: 3px; }
