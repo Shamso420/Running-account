@@ -11,7 +11,7 @@ const li = { marginBottom: 6 };
 
 export default function PrivacyPage() {
   return (
-    <LegalLayout eyebrow="Ledger No. 02" title="Privacy Policy" updated="October 20, 2026">
+    <LegalLayout eyebrow="The Running Account" title="Privacy Policy" updated="December 25, 2026">
       <p style={p}>
         The Running Account ("the Service") is operated by Ali Shamsedine, an individual based in Lebanon
         ("we", "us"). This policy explains what information the Service collects, why, and how it's handled.
@@ -24,9 +24,17 @@ export default function PrivacyPage() {
         <li style={li}><strong>Customer records you create:</strong> name, phone number, and type, if you add customers for invoicing.</li>
         <li style={li}><strong>Account settings:</strong> your plan, role configuration, and similar preferences.</li>
       </ul>
+      <h2 style={h2}>Site analytics</h2>
       <p style={p}>
-        We do not collect analytics, usage tracking, advertising identifiers, or any data beyond what's needed
-        to run the ledger and invoicing features you use directly.
+        We use Vercel Web Analytics to count visits and see which pages people use, so we can improve the
+        Service. It records the page you visit, the site that sent you, and your country, browser, operating
+        system and device type. It does not use cookies, does not follow you across other websites, and does not
+        store your IP address. Visitors are counted using a value derived from the request that is discarded
+        after 24 hours, so we can't use it to tell who you are.
+      </p>
+      <p style={p}>
+        We do not collect advertising identifiers or sell any data, and the analytics never see the entries,
+        amounts or customer details you enter in your ledger.
       </p>
 
       <h2 style={h2}>How we use it</h2>
@@ -47,7 +55,7 @@ export default function PrivacyPage() {
       <p style={p}>We rely on a small number of infrastructure providers to run the Service:</p>
       <ul style={ul}>
         <li style={li}><strong>Supabase</strong> — hosts our database and handles authentication.</li>
-        <li style={li}><strong>Vercel</strong> — hosts and serves the web application.</li>
+        <li style={li}><strong>Vercel</strong>: hosts and serves the web application, and provides the cookie-free visit counts described above.</li>
         <li style={li}><strong>Google Fonts</strong> — the page loads typefaces from Google's servers; as with any web font request, this can expose your IP address to Google as part of the standard request. No cookies are set by this.</li>
       </ul>
       <p style={p}>
@@ -75,8 +83,8 @@ export default function PrivacyPage() {
 
       <h2 style={h2}>Changes to this policy</h2>
       <p style={p}>
-        If this policy changes — for example, if we add analytics or a new feature that collects additional data
-        — we'll update this page and the date above.
+        If this policy changes, for example because a new feature collects more data, we'll update this page
+        and the date above.
       </p>
 
       <h2 style={h2}>Contact</h2>

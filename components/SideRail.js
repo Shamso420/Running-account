@@ -2,6 +2,21 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
+import { useLang, LanguageToggle } from '../lib/i18n';
+
+// On a laptop or wider screen the menu stays open with its labels and takes its
+// own space, so it never covers the page. People can fold it to icons; the
+// choice is remembered on this device.
+const PIN_KEY = 'ra-rail-pinned';
+function initialPinned() {
+  if (typeof window === 'undefined') return true;
+  try {
+    const saved = window.localStorage.getItem(PIN_KEY);
+    if (saved === '1') return true;
+    if (saved === '0') return false;
+  } catch {}
+  return window.innerWidth >= 1100;
+}
 
 const ICON_FOR = {
   add: 'add', ledger: 'ledger', dashboard: 'dashboard', daily: 'daily', monthly: 'monthly', goals: 'goals',
@@ -30,14 +45,16 @@ export function NavIcon({ name, size = 20 }) {
     case 'role': return <svg {...common}><circle cx="12" cy="8" r="3.5" /><path d="M5 20c0-3.5 3-6 7-6s7 2.5 7 6" /></svg>;
     case 'signout': return <svg {...common}><path d="M15 4h4a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-4M10 8l-4 4 4 4M6 12h10" /></svg>;
     case 'chevron': return <svg {...common}><path d="M6 9l6 6 6-6" /></svg>;
+    case 'pin': return <svg {...common}><path d="M15 6l-6 6 6 6" /></svg>;
+    case 'unpin': return <svg {...common}><path d="M9 6l6 6-6 6" /></svg>;
     default: return null;
   }
 }
 
 function RailItem({ icon, label, active, expanded, onClick, href, chevron, open, color, disabled }) {
   const style = {
-    display: 'flex', alignItems: 'center', gap: 12, width: '100%', height: 42, padding: '0 0 0 8px',
-    border: 'none', borderRadius: 21, textAlign: 'left', whiteSpace: 'nowrap', overflow: 'hidden', flexShrink: 0,
+    display: 'flex', alignItems: 'center', gap: 12, width: '100%', height: 42, paddingBlock: 0, paddingInlineStart: 8, paddingInlineEnd: 0,
+    border: 'none', borderRadius: 21, textAlign: 'start', whiteSpace: 'nowrap', overflow: 'hidden', flexShrink: 0,
     cursor: disabled ? 'default' : 'pointer', textDecoration: 'none',
     background: active ? 'var(--ink)' : 'transparent',
     color: active ? 'var(--paper)' : color || 'var(--slate)',
@@ -50,7 +67,7 @@ function RailItem({ icon, label, active, expanded, onClick, href, chevron, open,
       </span>
       {expanded && <span style={{ flex: 1 }}>{label}</span>}
       {expanded && chevron && (
-        <span style={{ marginRight: 12, display: 'flex', transform: open ? 'rotate(180deg)' : 'none', transition: 'transform 0.15s' }}>
+        <span style={{ marginInlineEnd: 12, display: 'flex', transform: open ? 'rotate(180deg)' : 'none', transition: 'transform 0.15s' }}>
           <NavIcon name="chevron" size={16} />
         </span>
       )}
@@ -73,21 +90,34 @@ export default function SideRail({
   tab, setTab, addLedgerTabs, reportsTabs, moneyTabs, otherTabs,
   email, username, onEditUsername, plan, useRoles, role, isAdmin, onSwitchRole, onSignOut, onExport, exportDisabled, onAdd,
 }) {
-  const [expanded, setExpanded] = useState(false);
-  const [group, setGroup] = useState(null);
+  const { t } = useLang();
+  const [pinned, setPinnedState] = useState(initialPinned);
+  const [hovered, setHovered] = useState(false);
+  const [group, setGroup] = useState(() => {
+    if (reportsTabs.some((i) => i.key === tab)) return 'reports';
+    if (moneyTabs.some((i) => i.key === tab)) return 'money';
+    return null;
+  });
+  const expanded = pinned || hovered;
 
   const groups = [
-    { key: 'reports', label: 'Reports', icon: 'reports', items: reportsTabs },
-    { key: 'money', label: 'Money', icon: 'money', items: moneyTabs },
+    { key: 'reports', label: t('rail.reports'), icon: 'reports', items: reportsTabs },
+    { key: 'money', label: t('rail.money'), icon: 'money', items: moneyTabs },
   ];
   const groupOf = (key) => groups.find((g) => g.items.some((i) => i.key === key))?.key ?? null;
 
-  const expand = () => { setExpanded(true); setGroup((g) => g ?? groupOf(tab)); };
-  const collapse = () => setExpanded(false);
+  const setPinned = (v) => {
+    setPinnedState(v);
+    setHovered(false);
+    try { window.localStorage.setItem(PIN_KEY, v ? '1' : '0'); } catch {}
+  };
+  const expand = () => { if (pinned) return; setHovered(true); setGroup((g) => g ?? groupOf(tab)); };
+  const collapse = () => setHovered(false);
+  const setExpanded = (v) => { if (!pinned) setHovered(v); };
   const go = (key) => { if (key === 'add') onAdd(); setTab(key); };
 
   return (
-    <aside className="dash-sidebar" style={{ width: 88, flexShrink: 0, position: 'sticky', top: 0, height: '100vh', zIndex: 30 }}>
+    <aside className="dash-sidebar" style={{ width: pinned ? 268 : 88, flexShrink: 0, position: 'sticky', top: 0, height: '100vh', zIndex: 30 }}>
       <nav
         className="rail-nav"
         aria-label="Main"
@@ -96,20 +126,25 @@ export default function SideRail({
         onFocus={expand}
         onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) collapse(); }}
         style={{
-          position: 'absolute', top: 16, bottom: 16, left: 16, width: expanded ? 236 : 56, boxSizing: 'border-box',
+          position: 'absolute', top: 16, bottom: 16, insetInlineStart: 16, width: expanded ? 236 : 56, boxSizing: 'border-box',
           display: 'flex', flexDirection: 'column', padding: '12px 7px', overflow: 'hidden',
           background: 'var(--card)', border: '1px solid var(--paper-line)', borderRadius: 28,
-          boxShadow: expanded ? '0 12px 40px rgba(0,0,0,0.45)' : 'none',
+          boxShadow: hovered && !pinned ? '0 12px 40px rgba(0,0,0,0.45)' : 'none',
           transition: 'width 0.12s ease',
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, height: 40, paddingLeft: 3, flexShrink: 0 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, height: 40, paddingInlineStart: 3, flexShrink: 0 }}>
           <img src="/logo.png" alt="Running Account" style={{ height: 32, width: 32, borderRadius: 8, flexShrink: 0 }} />
           {expanded && (
-            <div style={{ minWidth: 0 }}>
-              <div style={{ fontFamily: "'IBM Plex Mono', monospace", fontSize: 9.5, letterSpacing: '0.12em', color: 'var(--gold)', textTransform: 'uppercase' }}>Ledger No. 02</div>
-              <div style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: 15, fontWeight: 600, color: 'var(--ink)', whiteSpace: 'nowrap' }}>Running Account</div>
+            <div style={{ minWidth: 0, flex: 1, fontFamily: "'Space Grotesk', sans-serif", fontSize: 15, fontWeight: 600, color: 'var(--ink)', whiteSpace: 'nowrap' }}>
+              Running Account
             </div>
+          )}
+          {expanded && (
+            <button type="button" onClick={() => setPinned(!pinned)} title={pinned ? t('rail.collapse') : t('rail.expand')} aria-label={pinned ? t('rail.collapse') : t('rail.expand')}
+              className="rail-pin" style={{ width: 30, height: 30, borderRadius: 15, border: '1px solid var(--paper-line)', background: 'transparent', color: 'var(--slate)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, marginInlineEnd: 4, padding: 0 }}>
+              <NavIcon name={pinned ? 'pin' : 'unpin'} size={16} />
+            </button>
           )}
         </div>
 
@@ -132,7 +167,7 @@ export default function SideRail({
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 0, margin: '0 0 6px' }}>
                     {g.items.map((t) => (
                       <button key={t.key} type="button" className={`rail-sub${tab === t.key ? ' is-active' : ''}`} onClick={() => go(t.key)} style={{
-                        height: 36, padding: '0 14px 0 44px', borderRadius: 18, textAlign: 'left', whiteSpace: 'nowrap',
+                        height: 36, paddingBlock: 0, paddingInlineStart: 44, paddingInlineEnd: 14, borderRadius: 18, textAlign: 'start', whiteSpace: 'nowrap',
                         cursor: 'pointer', fontWeight: 500, fontSize: 13.5,
                         border: `1px solid ${tab === t.key ? 'var(--paper-line)' : 'transparent'}`,
                         background: tab === t.key ? 'var(--paper)' : 'transparent',
@@ -152,12 +187,12 @@ export default function SideRail({
           {otherTabs.map((t) => (
             <RailItem key={t.key} icon={ICON_FOR[t.key]} label={t.label} active={tab === t.key} expanded={expanded} onClick={() => go(t.key)} />
           ))}
-          <RailItem icon="export" label="Export CSV" expanded={expanded} onClick={onExport} disabled={exportDisabled}
+          <RailItem icon="export" label={t('rail.export')} expanded={expanded} onClick={onExport} disabled={exportDisabled}
             color={exportDisabled ? 'var(--paper-line)' : 'var(--gold)'} />
         </div>
 
         <div style={{ marginTop: 10, paddingTop: 10, borderTop: '1px solid var(--paper-line)', display: 'flex', flexDirection: 'column', gap: 4, flexShrink: 0 }}>
-          <div title={expanded ? undefined : email} style={{ display: 'flex', alignItems: 'center', gap: 10, height: 40, paddingLeft: 4, overflow: 'hidden' }}>
+          <div title={expanded ? undefined : email} style={{ display: 'flex', alignItems: 'center', gap: 10, height: 40, paddingInlineStart: 4, overflow: 'hidden' }}>
             <div style={{
               width: 32, height: 32, borderRadius: '50%', flexShrink: 0, background: 'var(--paper)', border: '1px solid var(--paper-line)',
               display: 'flex', alignItems: 'center', justifyContent: 'center',
@@ -168,14 +203,15 @@ export default function SideRail({
             {expanded && (
               <div style={{ minWidth: 0 }}>
                 <div style={{ fontSize: 12.5, color: 'var(--ink)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{username || email}</div>
-                <div style={{ fontSize: 11, color: 'var(--slate)', textTransform: 'capitalize' }}>{plan} plan{useRoles && role ? ` · ${role}` : ''}</div>
+                <div style={{ fontSize: 11, color: 'var(--slate)', textTransform: 'capitalize' }}>{plan} {t('rail.plan')}{useRoles && role ? ` · ${role}` : ''}</div>
               </div>
             )}
           </div>
-          <RailItem icon="role" label={username ? 'Change username' : 'Set username'} expanded={expanded} onClick={onEditUsername} />
-          {isAdmin && <RailItem href="/admin" icon="admin" label="Admin view" expanded={expanded} color="var(--gold)" />}
-          {useRoles && <RailItem icon="role" label="Switch role" expanded={expanded} onClick={onSwitchRole} />}
-          <RailItem icon="signout" label="Sign out" expanded={expanded} onClick={onSignOut} />
+          {expanded && <LanguageToggle style={{ margin: '2px 6px 4px', borderRadius: 18 }} />}
+          <RailItem icon="role" label={username ? t('rail.changeUsername') : t('rail.setUsername')} expanded={expanded} onClick={onEditUsername} />
+          {isAdmin && <RailItem href="/admin" icon="admin" label={t('rail.admin')} expanded={expanded} color="var(--gold)" />}
+          {useRoles && <RailItem icon="role" label={t('rail.switchRole')} expanded={expanded} onClick={onSwitchRole} />}
+          <RailItem icon="signout" label={t('rail.signOut')} expanded={expanded} onClick={onSignOut} />
         </div>
       </nav>
     </aside>

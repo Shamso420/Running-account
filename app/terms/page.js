@@ -11,7 +11,7 @@ const li = { marginBottom: 6 };
 
 export default function TermsPage() {
   return (
-    <LegalLayout eyebrow="Ledger No. 02" title="Terms & Conditions" updated="October 20, 2026">
+    <LegalLayout eyebrow="The Running Account" title="Terms & Conditions" updated="October 20, 2026">
       <p style={p}>
         These terms govern your use of The Running Account ("the Service"), operated by Ali Shamsedine, an
         individual based in Lebanon ("we", "us"). By creating an account or using the Service, you agree to them.

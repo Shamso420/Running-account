@@ -5,6 +5,7 @@ import {
   XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer,
 } from 'recharts';
 import { fmtUSD } from '../lib/ledgerUtils';
+import { useLang } from '../lib/i18n';
 import { PIE_COLORS, CHART_TICK, CHART_TOOLTIP_PROPS, CHART_LEGEND_STYLE } from '../lib/chartStyle';
 
 function HudRing({ label, value, color, deg, icon }) {
@@ -32,16 +33,18 @@ function DashCard({ title, action, children }) {
   );
 }
 
-function ViewAll({ onClick, label = 'View all' }) {
+function ViewAll({ onClick, label }) {
+  const { t } = useLang();
   return (
     <button type="button" onClick={onClick} style={{ background: 'none', border: 'none', padding: 0, color: 'var(--gold)', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>
-      {label}
+      {label || t('dash.viewAll')}
     </button>
   );
 }
 
-function Empty({ children = 'Nothing here yet.' }) {
-  return <div style={{ color: 'var(--slate)', fontSize: 13, padding: '36px 0', textAlign: 'center' }}>{children}</div>;
+function Empty({ children }) {
+  const { t } = useLang();
+  return <div style={{ color: 'var(--slate)', fontSize: 13, padding: '36px 0', textAlign: 'center' }}>{children || t('dash.empty')}</div>;
 }
 
 function DonutCard({ title, data, offset = 0 }) {
@@ -84,6 +87,7 @@ export default function DashboardHome({
   totals, monthly, trend, expenseByCategory, investmentByCategory,
   recent, actions, actionTotal, onNavigate, onExport,
 }) {
+  const { t } = useLang();
   const kpiVals = [totals.income, totals.expense, totals.investment, totals.sale, totals.netDebt, totals.net].map((v) => Math.abs(Number(v)));
   const maxAbs = Math.max(1, ...kpiVals);
   const ringDeg = (v) => 30 + Math.min(1, Math.abs(Number(v)) / maxAbs) * 300;
@@ -92,12 +96,12 @@ export default function DashboardHome({
     <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', flexWrap: 'wrap', gap: 12, marginBottom: 20 }}>
         <div>
-          <h2 style={{ fontSize: 26, margin: 0 }}>Dashboard</h2>
-          <p style={{ color: 'var(--slate)', fontSize: 13, margin: '4px 0 0' }}>A clear view of where your money moves.</p>
+          <h2 style={{ fontSize: 26, margin: 0 }}>{t('dash.title')}</h2>
+          <p style={{ color: 'var(--slate)', fontSize: 13, margin: '4px 0 0' }}>{t('dash.sub')}</p>
         </div>
         <div style={{ display: 'flex', gap: 8 }}>
-          <span style={pill}>All time</span>
-          <button type="button" onClick={onExport} style={{ ...pill, cursor: 'pointer' }}>Export</button>
+          <span style={pill}>{t('dash.allTime')}</span>
+          <button type="button" onClick={onExport} style={{ ...pill, cursor: 'pointer' }}>{t('dash.export')}</button>
         </div>
       </div>
 
@@ -105,17 +109,17 @@ export default function DashboardHome({
         <span className="hud-c2" />
         <div className="hud-sweep" />
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(100px, 1fr))', gap: 12, position: 'relative', zIndex: 1 }}>
-          <HudRing label="Income" value={fmtUSD(totals.income)} color="var(--green)" deg={ringDeg(totals.income)} icon="USD" />
-          <HudRing label="Expenses" value={fmtUSD(totals.expense)} color="var(--coral)" deg={ringDeg(totals.expense)} icon="USD" />
-          <HudRing label="Invested" value={fmtUSD(totals.investment)} color="var(--gold)" deg={ringDeg(totals.investment)} icon="USD" />
-          <HudRing label="Sale profit" value={fmtUSD(totals.sale)} color="var(--blue)" deg={ringDeg(totals.sale)} icon="USD" />
-          <HudRing label="Debt (net)" value={fmtUSD(totals.netDebt)} color={totals.netDebt >= 0 ? 'var(--green)' : 'var(--coral)'} deg={ringDeg(totals.netDebt)} icon="NET" />
-          <HudRing label="Net position" value={fmtUSD(totals.net)} color={totals.net >= 0 ? 'var(--green)' : 'var(--coral)'} deg={ringDeg(totals.net)} icon="NET" />
+          <HudRing label={t('dash.income')} value={fmtUSD(totals.income)} color="var(--green)" deg={ringDeg(totals.income)} icon="USD" />
+          <HudRing label={t('dash.expenses')} value={fmtUSD(totals.expense)} color="var(--coral)" deg={ringDeg(totals.expense)} icon="USD" />
+          <HudRing label={t('dash.invested')} value={fmtUSD(totals.investment)} color="var(--gold)" deg={ringDeg(totals.investment)} icon="USD" />
+          <HudRing label={t('dash.saleProfit')} value={fmtUSD(totals.sale)} color="var(--blue)" deg={ringDeg(totals.sale)} icon="USD" />
+          <HudRing label={t('dash.debtNet')} value={fmtUSD(totals.netDebt)} color={totals.netDebt >= 0 ? 'var(--green)' : 'var(--coral)'} deg={ringDeg(totals.netDebt)} icon="NET" />
+          <HudRing label={t('dash.net')} value={fmtUSD(totals.net)} color={totals.net >= 0 ? 'var(--green)' : 'var(--coral)'} deg={ringDeg(totals.net)} icon="NET" />
         </div>
       </div>
 
       <div className="dash-row-wide">
-        <DashCard title="Cash flows">
+        <DashCard title={t('dash.cashflows')}>
           <ResponsiveContainer width="100%" height={270}>
             <BarChart data={monthly}>
               <CartesianGrid strokeDasharray="3 3" stroke="var(--paper-line)" vertical={false} />
@@ -123,18 +127,18 @@ export default function DashboardHome({
               <YAxis tick={CHART_TICK} tickFormatter={(v) => `$${v}`} axisLine={false} tickLine={false} />
               <Tooltip formatter={(v) => fmtUSD(v)} cursor={{ fill: 'rgba(255,255,255,0.04)' }} {...CHART_TOOLTIP_PROPS} />
               <Legend wrapperStyle={CHART_LEGEND_STYLE} />
-              <Bar dataKey="income" name="Income" fill="#22B07D" radius={[4, 4, 0, 0]} maxBarSize={14} />
-              <Bar dataKey="expense" name="Expense" fill="#E5534B" radius={[4, 4, 0, 0]} maxBarSize={14} />
-              <Bar dataKey="investment" name="Investment" fill="#E5A93D" radius={[4, 4, 0, 0]} maxBarSize={14} />
-              <Bar dataKey="sale" name="Sale profit" fill="#3D8BFD" radius={[4, 4, 0, 0]} maxBarSize={14} />
+              <Bar dataKey="income" name={t('dash.income')} fill="#22B07D" radius={[4, 4, 0, 0]} maxBarSize={14} />
+              <Bar dataKey="expense" name={t('dash.expense')} fill="#E5534B" radius={[4, 4, 0, 0]} maxBarSize={14} />
+              <Bar dataKey="investment" name={t('dash.investment')} fill="#E5A93D" radius={[4, 4, 0, 0]} maxBarSize={14} />
+              <Bar dataKey="sale" name={t('dash.saleProfit')} fill="#3D8BFD" radius={[4, 4, 0, 0]} maxBarSize={14} />
             </BarChart>
           </ResponsiveContainer>
         </DashCard>
-        <DonutCard title="Top categories" data={expenseByCategory} />
+        <DonutCard title={t('dash.topCats')} data={expenseByCategory} />
       </div>
 
       <div className="dash-row-3">
-        <DashCard title="Last transactions" action={<ViewAll onClick={() => onNavigate('ledger')} />}>
+        <DashCard title={t('dash.lastTx')} action={<ViewAll onClick={() => onNavigate('ledger')} />}>
           {recent.length === 0 ? <Empty /> : (
             <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column' }}>
               {recent.map((r) => (
@@ -153,18 +157,18 @@ export default function DashboardHome({
           )}
         </DashCard>
 
-        <DashCard title="Action required" action={actionTotal > 0 ? <ViewAll onClick={() => onNavigate('debts')} label={`View all (${actionTotal})`} /> : null}>
-          {actions.length === 0 ? <Empty>Nothing overdue. You&apos;re all caught up.</Empty> : (
+        <DashCard title={t('dash.action')} action={actionTotal > 0 ? <ViewAll onClick={() => onNavigate('debts')} label={`${t('dash.viewAll')} (${actionTotal})`} /> : null}>
+          {actions.length === 0 ? <Empty>{t('dash.caughtUp')}</Empty> : (
             <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column' }}>
               {actions.map((a) => (
                 <li key={a.id}>
                   <button type="button" onClick={() => onNavigate('debts')} style={{
                     display: 'flex', alignItems: 'center', gap: 10, width: '100%', padding: '9px 0', border: 'none', borderTop: '1px solid var(--paper-line)',
-                    background: 'transparent', textAlign: 'left', cursor: 'pointer',
+                    background: 'transparent', textAlign: 'start', cursor: 'pointer',
                   }}>
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <div style={{ fontSize: 13.5, color: 'var(--ink)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{a.who}</div>
-                      <div style={{ fontSize: 11.5, color: 'var(--coral)' }}>Overdue · {a.days}d</div>
+                      <div style={{ fontSize: 11.5, color: 'var(--coral)' }}>{t('dash.overdue')} · {a.days}d</div>
                     </div>
                     <div style={{ fontFamily: "'IBM Plex Mono', monospace", fontSize: 13, fontWeight: 600, color: 'var(--ink)', whiteSpace: 'nowrap' }}>{fmtUSD(a.balance)}</div>
                   </button>
@@ -174,7 +178,7 @@ export default function DashboardHome({
           )}
         </DashCard>
 
-        <DashCard title="Net position over time">
+        <DashCard title={t('dash.netOverTime')}>
           {trend.length < 2 ? <Empty /> : (
             <ResponsiveContainer width="100%" height={230}>
               <LineChart data={trend}>
@@ -182,7 +186,7 @@ export default function DashboardHome({
                 <XAxis dataKey="month" tick={CHART_TICK} axisLine={false} tickLine={false} />
                 <YAxis tick={CHART_TICK} tickFormatter={(v) => `$${v}`} axisLine={false} tickLine={false} />
                 <Tooltip formatter={(v) => fmtUSD(v)} {...CHART_TOOLTIP_PROPS} />
-                <Line type="monotone" dataKey="net" name="Net position" stroke="#E5A93D" strokeWidth={2} dot={{ r: 3 }} />
+                <Line type="monotone" dataKey="net" name={t('dash.net')} stroke="#E5A93D" strokeWidth={2} dot={{ r: 3 }} />
               </LineChart>
             </ResponsiveContainer>
           )}
@@ -190,8 +194,8 @@ export default function DashboardHome({
       </div>
 
       <div className="dash-row-2">
-        <DonutCard title="Investments by category" data={investmentByCategory} offset={3} />
-        <DashCard title="Income vs. expenses trend">
+        <DonutCard title={t('dash.invByCat')} data={investmentByCategory} offset={3} />
+        <DashCard title={t('dash.incVsExp')}>
           {trend.length < 2 ? <Empty /> : (
             <ResponsiveContainer width="100%" height={230}>
               <LineChart data={trend}>
@@ -200,8 +204,8 @@ export default function DashboardHome({
                 <YAxis tick={CHART_TICK} tickFormatter={(v) => `$${v}`} axisLine={false} tickLine={false} />
                 <Tooltip formatter={(v) => fmtUSD(v)} {...CHART_TOOLTIP_PROPS} />
                 <Legend wrapperStyle={CHART_LEGEND_STYLE} />
-                <Line type="monotone" dataKey="income" name="Income" stroke="#22B07D" strokeWidth={2} dot={{ r: 3 }} />
-                <Line type="monotone" dataKey="expense" name="Expense" stroke="#E5534B" strokeWidth={2} dot={{ r: 3 }} />
+                <Line type="monotone" dataKey="income" name={t('dash.income')} stroke="#22B07D" strokeWidth={2} dot={{ r: 3 }} />
+                <Line type="monotone" dataKey="expense" name={t('dash.expense')} stroke="#E5534B" strokeWidth={2} dot={{ r: 3 }} />
               </LineChart>
             </ResponsiveContainer>
           )}
