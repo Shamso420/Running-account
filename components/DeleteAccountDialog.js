@@ -6,12 +6,13 @@ import { useLang } from '../lib/i18n';
 
 // Lets the account owner delete their own account and all of its data.
 // The password is checked again first, then the delete_my_account database
-// function (supabase/migrations/20261225_delete_my_account.sql) removes the
-// rows and the sign-in itself.
+// function (supabase/migrations/20261225b_delete_my_account_admin_check.sql)
+// checks the Admin PIN on shared accounts and removes the rows and the sign-in.
 export default function DeleteAccountDialog({ email, shared, onClose, onDeleted }) {
   const { t } = useLang();
   const [password, setPassword] = useState('');
   const [word, setWord] = useState('');
+  const [pin, setPin] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -21,7 +22,7 @@ export default function DeleteAccountDialog({ email, shared, onClose, onDeleted 
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose, busy]);
 
-  const ready = password.length > 0 && word.trim().toUpperCase() === t('del.confirmWord');
+  const ready = password.length > 0 && (!shared || pin.trim().length > 0) && word.trim().toUpperCase() === t('del.confirmWord');
 
   const submit = async (e) => {
     e.preventDefault();
@@ -30,9 +31,11 @@ export default function DeleteAccountDialog({ email, shared, onClose, onDeleted 
     setError('');
     const { error: authError } = await supabase.auth.signInWithPassword({ email, password });
     if (authError) { setBusy(false); setError(t('del.wrongPassword')); return; }
-    const { error: rpcError } = await supabase.rpc('delete_my_account');
+    // The database checks the Admin PIN itself on shared accounts.
+    const { error: rpcError } = await supabase.rpc('delete_my_account', { p_admin_pin: shared ? pin.trim() : null });
     if (rpcError) {
       setBusy(false);
+      if (/admin_pin/.test(rpcError.message || '')) { setError(t('del.wrongPin')); return; }
       const missing = /function|does not exist|not find/i.test(rpcError.message || '');
       setError(missing ? t('del.notReady') : rpcError.message);
       return;
@@ -58,6 +61,12 @@ export default function DeleteAccountDialog({ email, shared, onClose, onDeleted 
           {t('del.password')}
           <input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} style={{ marginTop: 6 }} />
         </label>
+        {shared && (
+          <label style={{ display: 'block', fontSize: 12, color: 'var(--slate)', fontWeight: 500, marginTop: 12 }}>
+            {t('del.adminPin')}
+            <input type="password" inputMode="numeric" autoComplete="off" value={pin} onChange={(e) => setPin(e.target.value)} style={{ marginTop: 6 }} />
+          </label>
+        )}
         <label style={{ display: 'block', fontSize: 12, color: 'var(--slate)', fontWeight: 500, marginTop: 12 }}>
           {t('del.type')}
           <input value={word} onChange={(e) => setWord(e.target.value)} autoCapitalize="characters" style={{ marginTop: 6 }} />
