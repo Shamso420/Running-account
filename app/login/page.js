@@ -7,6 +7,13 @@ import { supabase } from '../../lib/supabaseClient';
 import { USERNAME_MAX, validateUsername } from '../../lib/username';
 import { useLang, LanguageToggle } from '../../lib/i18n';
 
+// Only same-site paths, so a link can't send people elsewhere after login.
+function nextPath() {
+  if (typeof window === 'undefined') return '/dashboard';
+  const next = new URLSearchParams(window.location.search).get('next') || '';
+  return /^\/(join|dashboard)(\?|$)/.test(next) ? next : '/dashboard';
+}
+
 export default function LoginPage() {
   const router = useRouter();
   const { t } = useLang();
@@ -20,7 +27,7 @@ export default function LoginPage() {
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
-      if (data.session) router.replace('/dashboard');
+      if (data.session) router.replace(nextPath());
     });
     // "Create an account" links open this page with ?mode=signup.
     const wanted = new URLSearchParams(window.location.search).get('mode');
@@ -50,7 +57,7 @@ export default function LoginPage() {
         const { error: signUpError } = await supabase.auth.signUp({
           email,
           password,
-          options: { emailRedirectTo: window.location.origin, ...(name ? { data: { username: name } } : {}) },
+          options: { emailRedirectTo: window.location.origin + nextPath(), ...(name ? { data: { username: name } } : {}) },
         });
         if (signUpError) throw signUpError;
         setInfo(t('login.created'));
@@ -58,7 +65,7 @@ export default function LoginPage() {
       } else {
         const { error: signInError } = await supabase.auth.signInWithPassword({ email, password });
         if (signInError) throw signInError;
-        router.replace('/dashboard');
+        router.replace(nextPath());
       }
     } catch (err) {
       setError(err.message || String(err));
