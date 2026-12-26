@@ -5,6 +5,13 @@ create or replace function pg_temp.as_user(p text) returns void language sql as 
 $$;
 grant execute on function pg_temp.as_user(text) to authenticated;
 
+-- 0. The older Admin PIN file, run again afterwards, left the new rule in place.
+do $$
+begin
+  assert (select prosrc from pg_proc where proname = 'delete_my_account') like '%owns_shared_business%',
+    'old Admin PIN file must not replace the new delete_my_account';
+end $$;
+
 -- 1. Data move: each old account owns one business, every row moved.
 do $$
 begin

@@ -16,6 +16,8 @@ for f in migrations/2026*.sql; do
   echo "-- $f"
   $P -f "$f"
 done
+# Running the older Admin PIN file again must not bring back its old rule.
+$P -f migrations/20261225b_delete_my_account_admin_check.sql > /dev/null
 $P -f tests/checks.sql > /dev/null
 echo "ALL CHECKS PASSED"
 
