@@ -48,3 +48,9 @@ insert into public.inventory (user_id, product_name, quantity, unit_cost) values
   ('00000000-0000-0000-0000-00000000000b', 'Phone', 4, 70);
 insert into public.goals (user_id, label, period, metric, target_usd) values
   ('00000000-0000-0000-0000-00000000000b', 'Weekly', 'weekly', 'income_plus_profit', 500);
+
+-- Rules made by hand that let anyone read everything. The migration must remove them.
+create policy "anyone reads entries" on public.entries for select using (true);
+create policy "anyone reads profiles" on public.profiles for select using (true);
+create policy "anyone writes profiles" on public.profiles for update using (true);
+create policy "anyone reads customers" on public.customers for select using (true);

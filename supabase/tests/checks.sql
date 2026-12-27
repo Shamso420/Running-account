@@ -12,6 +12,18 @@ begin
     'old Admin PIN file must not replace the new delete_my_account';
 end $$;
 
+-- 0b. No open rules left on the older tables, including hand-made ones.
+do $$
+begin
+  assert not exists (
+    select 1 from pg_policies where schemaname = 'public' and (qual = 'true' or with_check = 'true')
+  ), 'an open rule is still there';
+  assert (select count(*) from pg_policies where tablename = 'profiles') = 1, 'profiles has only the read-your-own rule';
+  assert not exists (
+    select 1 from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r' and not relrowsecurity
+  ), 'every public table has row level security on';
+end $$;
+
 -- 1. Data move: each old account owns one business, every row moved.
 do $$
 begin
@@ -60,6 +72,8 @@ end $$;
 
 -- 4. Staff, roles and branches, as the shop owner (b).
 set role authenticated;
+select pg_temp.as_user('c');
+do $$ begin assert (select count(*) from profiles) = 1, 'staff reads only own profile'; end $$;
 select pg_temp.as_user('b');
 do $$
 declare

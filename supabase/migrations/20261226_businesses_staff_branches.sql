@@ -435,6 +435,37 @@ using (public.is_business_manager(business_id)) with check (public.is_business_m
 create policy goals_delete on public.goals for delete using (public.is_business_manager(business_id));
 
 -- ---------------------------------------------------------------------------
+-- 6b. The other older tables. Every rule on them is removed, including any
+--     made by hand in the Supabase editor, and only these come back:
+--     profiles: you read your own (the site admin reads all), no direct writes;
+--     approved_devices: your own rows only;
+--     role_pins: no direct access at all (only check_role_pin reads it).
+-- ---------------------------------------------------------------------------
+
+do $$
+declare
+  t text;
+  pol record;
+begin
+  foreach t in array array['profiles', 'approved_devices', 'role_pins'] loop
+    if to_regclass('public.' || t) is null then continue; end if;
+    execute format('alter table public.%I enable row level security', t);
+    for pol in select policyname from pg_policies where schemaname = 'public' and tablename = t loop
+      execute format('drop policy %I on public.%I', pol.policyname, t);
+    end loop;
+  end loop;
+
+  create policy profiles_select on public.profiles for select using (auth.uid() = id or public.is_admin());
+
+  if to_regclass('public.approved_devices') is not null then
+    create policy approved_devices_select on public.approved_devices for select using (auth.uid() = user_id);
+    create policy approved_devices_insert on public.approved_devices for insert with check (auth.uid() = user_id);
+    create policy approved_devices_update on public.approved_devices for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
+    create policy approved_devices_delete on public.approved_devices for delete using (auth.uid() = user_id);
+  end if;
+end $$;
+
+-- ---------------------------------------------------------------------------
 -- 7. Rules on the new tables. Changes to members and invites go only
 --    through the functions in part 8, which check roles.
 -- ---------------------------------------------------------------------------
@@ -767,6 +798,20 @@ begin
   end loop;
   revoke all on function public._check_branch_ids(uuid, uuid[]) from public, anon, authenticated;
   revoke all on function public.fill_record_business() from public, anon, authenticated;
+end $$;
+
+
+-- Last check: list any table in the public schema that still has row level
+-- security off, so it can be looked at. This only prints a notice.
+do $$
+declare r record;
+begin
+  for r in
+    select c.relname from pg_class c
+    where c.relnamespace = 'public'::regnamespace and c.relkind = 'r' and not c.relrowsecurity
+  loop
+    raise notice 'Row level security is OFF on table %', r.relname;
+  end loop;
 end $$;
 
 commit;
