@@ -1639,6 +1639,7 @@ export default function Dashboard() {
 
         <BusinessBar
           memberships={memberships} businessId={businessId} onBusiness={switchBusiness}
+          onBusinessCreated={reloadBusinesses}
           branches={myBranches} branchId={branchFilter} onBranch={switchBranch}
           canSeeAll={canSeeAllBranches} role={role} writeBranchName={writeBranch?.name}
         />
