@@ -25,6 +25,18 @@
 
 begin;
 
+-- The site admin check from 20261020_core_tables_rls.sql, made again here
+-- in case that file was never run. Same body, so running it twice is harmless.
+create or replace function public.is_admin()
+returns boolean
+language sql
+security definer
+set search_path = public
+stable
+as $$
+  select coalesce((select is_admin from profiles where id = auth.uid()), false);
+$$;
+
 -- ---------------------------------------------------------------------------
 -- 1. New tables
 -- ---------------------------------------------------------------------------
