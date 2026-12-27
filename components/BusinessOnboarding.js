@@ -61,7 +61,7 @@ export default function BusinessOnboarding({ email, onReady, onSignOut }) {
         <form onSubmit={create} style={card}>
           <h3 style={{ fontSize: 16, marginBottom: 6 }}>{invites.length > 0 ? 'Or start your own business' : 'Start your business'}</h3>
           <p style={{ color: 'var(--slate)', fontSize: 13, marginTop: 0 }}>You will be its owner, and you can invite staff and add branches later.</p>
-          <input placeholder="Business name, e.g. Hamra Mobile" value={name} maxLength={80} onChange={(e) => setName(e.target.value)} />
+          <input placeholder="Business name, e.g. Corner Bakery" value={name} maxLength={80} onChange={(e) => setName(e.target.value)} />
           <button type="submit" disabled={busy} style={{ ...btn, width: '100%', marginTop: 12, opacity: busy ? 0.6 : 1 }}>
             {busy ? 'Please wait…' : 'Create business'}
           </button>

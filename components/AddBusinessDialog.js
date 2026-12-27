@@ -48,7 +48,7 @@ export default function AddBusinessDialog({ onCreated, onClose }) {
           value={name}
           maxLength={80}
           onChange={(e) => setName(e.target.value)}
-          placeholder="Business name, e.g. Hamra Mobile"
+          placeholder="Business name, e.g. Corner Bakery"
           aria-label="Business name"
         />
         {error && <div style={{ color: 'var(--coral)', fontSize: 13, marginTop: 10 }}>{error}</div>}
