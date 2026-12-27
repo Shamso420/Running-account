@@ -1719,7 +1719,7 @@ export default function Dashboard() {
                   <div style={{ display: 'flex', gap: 12 }}>
                     <label style={{ flex: 1, fontSize: 12, color: 'var(--slate)', fontWeight: 500 }}>
                       Product / service sold
-                      <input list="inventory-product-suggestions" placeholder="e.g. 11GB uShare, iPhone case" value={form.product}
+                      <input list="inventory-product-suggestions" placeholder="e.g. Coffee beans 1kg, Delivery" value={form.product}
                         onChange={(e) => setForm((f) => ({ ...f, product: e.target.value }))} style={{ marginTop: 6 }} />
                       <datalist id="inventory-product-suggestions">
                         {inventoryItems.map((i) => <option key={i.id} value={i.product_name} />)}
@@ -1742,7 +1742,7 @@ export default function Dashboard() {
                   })()}
                   <label style={{ fontSize: 12, color: 'var(--slate)', fontWeight: 500 }}>
                     Bought from (supplier, optional)
-                    <input placeholder="e.g. Alfa distributor" value={form.supplier}
+                    <input placeholder="e.g. Wholesale supplier" value={form.supplier}
                       onChange={(e) => setForm((f) => ({ ...f, supplier: e.target.value }))} style={{ marginTop: 6 }} />
                   </label>
                 </>
@@ -1751,7 +1751,7 @@ export default function Dashboard() {
               {form.type === 'investment' && (
                 <label style={{ fontSize: 12, color: 'var(--slate)', fontWeight: 500 }}>
                   Bought from (supplier, optional)
-                  <input placeholder="e.g. Alfa distributor" value={form.supplier}
+                  <input placeholder="e.g. Wholesale supplier" value={form.supplier}
                     onChange={(e) => setForm((f) => ({ ...f, supplier: e.target.value }))} style={{ marginTop: 6 }} />
                 </label>
               )}
@@ -1787,12 +1787,12 @@ export default function Dashboard() {
                 <div style={{ display: 'flex', gap: 12 }}>
                   <label style={{ flex: 1, fontSize: 12, color: 'var(--slate)', fontWeight: 500 }}>
                     IMEI (optional)
-                    <input placeholder="e.g. 356938035643809" value={form.imei}
+                    <input placeholder="Optional" value={form.imei}
                       onChange={(e) => setForm((f) => ({ ...f, imei: e.target.value }))} style={{ marginTop: 6 }} />
                   </label>
                   <label style={{ flex: 1, fontSize: 12, color: 'var(--slate)', fontWeight: 500 }}>
                     Serial number (optional)
-                    <input placeholder="e.g. SN12345678" value={form.serialNumber}
+                    <input placeholder="Optional" value={form.serialNumber}
                       onChange={(e) => setForm((f) => ({ ...f, serialNumber: e.target.value }))} style={{ marginTop: 6 }} />
                   </label>
                 </div>
@@ -2292,7 +2292,7 @@ export default function Dashboard() {
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'flex-end' }}>
                   <label style={{ flex: 1, minWidth: 180, fontSize: 12, color: 'var(--slate)', fontWeight: 500 }}>
                     Product name
-                    <input placeholder="e.g. iPhone case" value={invForm.productName}
+                    <input placeholder="e.g. Coffee beans 1kg" value={invForm.productName}
                       onChange={(e) => setInvForm((f) => ({ ...f, productName: e.target.value }))} style={{ marginTop: 6 }} />
                   </label>
                   <label style={{ width: 120, fontSize: 12, color: 'var(--slate)', fontWeight: 500 }}>
@@ -2311,12 +2311,12 @@ export default function Dashboard() {
                   </label>
                   <label style={{ width: 160, fontSize: 12, color: 'var(--slate)', fontWeight: 500 }}>
                     Serial number (optional)
-                    <input placeholder="e.g. SN12345678" value={invForm.serialNumber}
+                    <input placeholder="Optional" value={invForm.serialNumber}
                       onChange={(e) => setInvForm((f) => ({ ...f, serialNumber: e.target.value }))} style={{ marginTop: 6 }} />
                   </label>
                   <label style={{ width: 160, fontSize: 12, color: 'var(--slate)', fontWeight: 500 }}>
                     IMEI (optional)
-                    <input placeholder="e.g. 356938035643809" value={invForm.imei}
+                    <input placeholder="Optional" value={invForm.imei}
                       onChange={(e) => setInvForm((f) => ({ ...f, imei: e.target.value }))} style={{ marginTop: 6 }} />
                   </label>
                   <button type="button" onClick={addInventoryItem} disabled={savingInv} style={{
