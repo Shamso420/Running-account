@@ -116,6 +116,31 @@ await (async () => {
   ok(!acct.error && acct.data.length === 19, 'new business gets its chart of accounts', acct.error || acct.data.length);
 })();
 
+// Owner adds a second business from the picker: own Main branch, own books, nothing shared.
+const nb2 = await b.rpc('create_business', { p_name: 'Shop Two' });
+ok(!nb2.error && nb2.data && nb2.data !== biz, 'owner adds a second business', nb2.error);
+const mem2 = await b.from('business_members').select('business_id, role, branch_ids, created_at, businesses(id, name, plan)').eq('user_id', U('b')).order('created_at', { ascending: true });
+ok(!mem2.error && mem2.data.length === 2 && mem2.data.some((m) => m.business_id === nb2.data && m.role === 'owner'), 'memberships now list both, owner of the new one', mem2.error);
+const br2 = await b.from('branches').select('*').eq('business_id', nb2.data);
+ok(!br2.error && br2.data.length === 1 && br2.data[0].is_main && br2.data[0].name === 'Main', 'new business has its own Main branch', br2.data);
+const acc2 = await b.from('accounts').select('id').eq('business_id', nb2.data);
+ok(!acc2.error && acc2.data.length === 19, 'new business has its own chart of accounts', acc2.error);
+for (const t of ['entries', 'customers', 'sale_payments', 'inventory', 'goals', 'journal_entries']) {
+  const r = await b.from(t).select('id').eq('business_id', nb2.data);
+  ok(!r.error && r.data.length === 0, `new business starts with no ${t}`, r.error);
+}
+const e2 = await b.from('entries').insert({ user_id: U('b'), business_id: nb2.data, branch_id: br2.data[0].id, entry_date: '2026-12-27', type: 'income', category: 'First', currency: 'USD', amount_raw: 10, usd: 10, lbp: 890000 }).select().single();
+ok(!e2.error, 'entry in the new business', e2.error);
+const oldCount = await b.from('entries').select('id').eq('business_id', biz);
+ok(!oldCount.data.some((r) => r.id === e2.data.id), 'old business does not see it');
+const crossBranch = await b.from('entries').insert({ user_id: U('b'), business_id: nb2.data, branch_id: main, entry_date: '2026-12-27', type: 'income', category: 'x', currency: 'USD', amount_raw: 1, usd: 1, lbp: 89000 }).select().single();
+ok(crossBranch.error, "can't save into the new business with the old business's branch");
+const tb2 = await b.rpc('trial_balance', { p_business_id: nb2.data, p_branch_id: null, p_to: null });
+const s2 = (k) => tb2.data.reduce((x, r) => x + Number(r[k]), 0);
+ok(!tb2.error && s2('debit') === 10 && s2('credit') === 10, 'new business books balance on their own', [s2('debit'), s2('credit')]);
+const staffSees = await c.from('entries').select('id').eq('business_id', nb2.data);
+ok(!staffSees.error && staffSees.data.length === 0, "staff of the first business can't see the new one");
+
 const da = await b.rpc('delete_my_account');
 ok(da.error && /owns_shared_business/.test(da.error.message), 'owner with staff cannot delete account yet', da.error);
 
