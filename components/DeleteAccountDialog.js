@@ -4,15 +4,16 @@ import { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabaseClient';
 import { useLang } from '../lib/i18n';
 
-// Lets the account owner delete their own account and all of its data.
-// The password is checked again first, then the delete_my_account database
-// function (supabase/migrations/20261225b_delete_my_account_admin_check.sql)
-// checks the Admin PIN on shared accounts and removes the rows and the sign-in.
-export default function DeleteAccountDialog({ email, shared, onClose, onDeleted }) {
+// Lets a person delete their own sign-in. The password is checked again
+// first, then the delete_my_account database function
+// (supabase/migrations/20261226_businesses_staff_branches.sql) deletes
+// businesses they own alone, ends their other memberships, and removes the
+// sign-in. It refuses if they are the only owner of a business with other
+// people in it.
+export default function DeleteAccountDialog({ email, onClose, onDeleted }) {
   const { t } = useLang();
   const [password, setPassword] = useState('');
   const [word, setWord] = useState('');
-  const [pin, setPin] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -22,7 +23,7 @@ export default function DeleteAccountDialog({ email, shared, onClose, onDeleted 
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose, busy]);
 
-  const ready = password.length > 0 && (!shared || pin.trim().length > 0) && word.trim().toUpperCase() === t('del.confirmWord');
+  const ready = password.length > 0 && word.trim().toUpperCase() === t('del.confirmWord');
 
   const submit = async (e) => {
     e.preventDefault();
@@ -31,11 +32,10 @@ export default function DeleteAccountDialog({ email, shared, onClose, onDeleted 
     setError('');
     const { error: authError } = await supabase.auth.signInWithPassword({ email, password });
     if (authError) { setBusy(false); setError(t('del.wrongPassword')); return; }
-    // The database checks the Admin PIN itself on shared accounts.
-    const { error: rpcError } = await supabase.rpc('delete_my_account', { p_admin_pin: shared ? pin.trim() : null });
+    const { error: rpcError } = await supabase.rpc('delete_my_account');
     if (rpcError) {
       setBusy(false);
-      if (/admin_pin/.test(rpcError.message || '')) { setError(t('del.wrongPin')); return; }
+      if (/owns_shared_business/.test(rpcError.message || '')) { setError(t('del.sharedOwner')); return; }
       const missing = /function|does not exist|not find/i.test(rpcError.message || '');
       setError(missing ? t('del.notReady') : rpcError.message);
       return;
@@ -55,18 +55,11 @@ export default function DeleteAccountDialog({ email, shared, onClose, onDeleted 
       >
         <h3 style={{ fontSize: 18, margin: '0 0 8px', color: 'var(--coral)' }}>{t('del.title')}</h3>
         <p style={{ color: 'var(--ink)', fontSize: 13.5, lineHeight: 1.55, margin: '0 0 8px' }}>{t('del.body')}</p>
-        {shared && <p style={{ color: 'var(--slate)', fontSize: 13, lineHeight: 1.5, margin: '0 0 8px' }}>{t('del.shared')}</p>}
 
         <label style={{ display: 'block', fontSize: 12, color: 'var(--slate)', fontWeight: 500, marginTop: 12 }}>
           {t('del.password')}
           <input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} style={{ marginTop: 6 }} />
         </label>
-        {shared && (
-          <label style={{ display: 'block', fontSize: 12, color: 'var(--slate)', fontWeight: 500, marginTop: 12 }}>
-            {t('del.adminPin')}
-            <input type="password" inputMode="numeric" autoComplete="off" value={pin} onChange={(e) => setPin(e.target.value)} style={{ marginTop: 6 }} />
-          </label>
-        )}
         <label style={{ display: 'block', fontSize: 12, color: 'var(--slate)', fontWeight: 500, marginTop: 12 }}>
           {t('del.type')}
           <input value={word} onChange={(e) => setWord(e.target.value)} autoCapitalize="characters" style={{ marginTop: 6 }} />

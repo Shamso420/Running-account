@@ -155,7 +155,7 @@ export default function MobileNav({
                   {tr('rail.admin')}
                 </Link>
               )}
-              {useRoles && <SheetItem onClick={() => { onSwitchRole(); setOpen(null); }}>{tr('rail.switchRole')}</SheetItem>}
+              {useRoles && onSwitchRole && <SheetItem onClick={() => { onSwitchRole(); setOpen(null); }}>{tr('rail.switchRole')}</SheetItem>}
               <SheetItem tone="var(--coral)" onClick={() => { setOpen(null); onSignOut(); }}>{tr('rail.signOut')}</SheetItem>
               {onDeleteAccount && <SheetItem tone="var(--slate)" onClick={() => { setOpen(null); onDeleteAccount(); }}>{tr('rail.deleteAccount')}</SheetItem>}
             </div>

@@ -11,6 +11,11 @@ import MobileHome from '../../components/MobileHome';
 import MobileNav from '../../components/MobileNav';
 import UsernameDialog from '../../components/UsernameDialog';
 import DeleteAccountDialog from '../../components/DeleteAccountDialog';
+import BusinessBar from '../../components/BusinessBar';
+import BusinessOnboarding from '../../components/BusinessOnboarding';
+import StaffPanel from '../../components/StaffPanel';
+import AccountsPanel from '../../components/AccountsPanel';
+import { permissions, allowedBranches, inBranch, readStored, writeStored, roleLabel, ACTIVE_BUSINESS_KEY, ACTIVE_BRANCH_KEY } from '../../lib/business';
 import { getUsername, displayName } from '../../lib/username';
 import { useMediaQuery, MOBILE_QUERY } from '../../lib/useMediaQuery';
 import { useLang } from '../../lib/i18n';
@@ -242,17 +247,28 @@ export default function Dashboard() {
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [session, setSession] = useState(undefined); // undefined = loading, null = no session
   const [isAdmin, setIsAdmin] = useState(false);
-  const [plan, setPlan] = useState('free');
-  const [useRoles, setUseRoles] = useState(false);
-  const [role, setRole] = useState(null);
-  const [pinInput, setPinInput] = useState('');
-  const [pinError, setPinError] = useState('');
-  const [checkingPin, setCheckingPin] = useState(false);
-
-  const canEdit = !useRoles || role === 'admin';
-  const canAdd = !useRoles || role === 'admin' || role === 'entry';
-  const canSettleDebt = !useRoles || role === 'admin' || role === 'entry';
-  const canDeleteEntry = !useRoles || role === 'admin' || role === 'entry';
+  // The business this person is working in, their role there, and the
+  // branch they are looking at ('all' or a branch id).
+  const [memberships, setMemberships] = useState([]);
+  const [membershipsVersion, setMembershipsVersion] = useState(0);
+  const [needsBusiness, setNeedsBusiness] = useState(false);
+  const [businessId, setBusinessId] = useState(null);
+  const [branches, setBranches] = useState([]);
+  const [branchFilter, setBranchFilter] = useState('all');
+  const membership = memberships.find((m) => m.business_id === businessId) || null;
+  const role = membership?.role || null;
+  const plan = membership?.businesses?.plan || 'free';
+  const businessName = membership?.businesses?.name || '';
+  const { isManager, canAdd, canEdit } = permissions(role);
+  const canSettleDebt = canAdd;
+  // Staff see Delete on every row; the database only lets them delete rows they entered.
+  const canDeleteEntry = canAdd;
+  const myBranches = allowedBranches(branches, membership);
+  const canSeeAllBranches = myBranches.length === branches.length;
+  const writeBranch = branchFilter !== 'all'
+    ? myBranches.find((b) => b.id === branchFilter)
+    : (myBranches.find((b) => b.is_main) || myBranches[0]);
+  const writeBranchId = writeBranch?.id || null;
   const [goals, setGoals] = useState([]);
   const [goalForm, setGoalForm] = useState({ label: '', period: 'weekly', metric: 'income_plus_profit', amount: '', currency: 'USD' });
   const [goalSaving, setGoalSaving] = useState(false);
@@ -295,7 +311,7 @@ export default function Dashboard() {
   const [savingPartnerDebt, setSavingPartnerDebt] = useState(false);
   const [partnerDebtStartDate, setPartnerDebtStartDate] = useState(new Date().toISOString().slice(0, 10));
   const [partnerDebtEndDate, setPartnerDebtEndDate] = useState(new Date().toISOString().slice(0, 10));
-  const [inventoryItems, setInventoryItems] = useState([]);
+  const [inventoryAll, setInventoryItems] = useState([]);
   const [invForm, setInvForm] = useState({ productName: '', quantity: '', notes: '', unitCost: '', serialNumber: '', imei: '' });
   const [printingInvItem, setPrintingInvItem] = useState(null);
   const [invError, setInvError] = useState('');
@@ -309,14 +325,18 @@ export default function Dashboard() {
   const [journalQuery, setJournalQuery] = useState('');
   const [journalCustomerId, setJournalCustomerId] = useState(null);
   const [savingInvEdit, setSavingInvEdit] = useState(false);
-  const [salePayments, setSalePayments] = useState([]);
+  const [paymentsAll, setSalePayments] = useState([]);
   const [reportStartDate, setReportStartDate] = useState(new Date().toISOString().slice(0, 8) + '01');
   const [reportEndDate, setReportEndDate] = useState(new Date().toISOString().slice(0, 10));
   const [monthlyMonth, setMonthlyMonth] = useState(new Date().toISOString().slice(0, 7));
   const entries = useMemo(
-    () => (useRoles && role !== 'admin' ? allEntries.filter((e) => !e.private) : allEntries).map(normalizeEntry),
-    [allEntries, useRoles, role]
+    () => (isManager ? allEntries : allEntries.filter((e) => !e.private))
+      .filter((e) => inBranch(e, branchFilter))
+      .map(normalizeEntry),
+    [allEntries, isManager, branchFilter]
   );
+  const inventoryItems = useMemo(() => inventoryAll.filter((i) => inBranch(i, branchFilter)), [inventoryAll, branchFilter]);
+  const salePayments = useMemo(() => paymentsAll.filter((p) => inBranch(p, branchFilter)), [paymentsAll, branchFilter]);
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState('dashboard');
   const isMobile = useMediaQuery(MOBILE_QUERY);
@@ -355,30 +375,62 @@ export default function Dashboard() {
     return () => sub.subscription.unsubscribe();
   }, [router]);
 
+  // Which businesses is this person in? Pick the one they used last.
   useEffect(() => {
     if (!session) return;
     (async () => {
       setLoading(true);
-
       const { data: profile } = await supabase
         .from('profiles')
-        .select('is_admin, plan, use_roles')
+        .select('is_admin')
         .eq('id', session.user.id)
         .single();
       setIsAdmin(!!profile?.is_admin);
-      setPlan(profile?.plan || 'free');
-      setUseRoles(!!profile?.use_roles);
 
-      if (profile?.use_roles) {
-        const savedRole = typeof window !== 'undefined' ? sessionStorage.getItem('rat_role') : null;
-        if (savedRole === 'admin' || savedRole === 'entry' || savedRole === 'viewer') {
-          setRole(savedRole);
-        }
-      }
+      const { data: mem, error: memError } = await supabase
+        .from('business_members')
+        .select('business_id, role, branch_ids, created_at, businesses(id, name, plan)')
+        .eq('user_id', session.user.id)
+        .order('created_at', { ascending: true });
+      if (memError) { setLoadError(memError.message); setLoading(false); return; }
+      const list = mem || [];
+      setMemberships(list);
+      if (list.length === 0) { setNeedsBusiness(true); setBusinessId(null); setLoading(false); return; }
+      setNeedsBusiness(false);
+      const stored = readStored(ACTIVE_BUSINESS_KEY);
+      const pick = list.find((m) => m.business_id === stored) || list.find((m) => m.role === 'owner') || list[0];
+      setBusinessId(pick.business_id);
+    })();
+  }, [session, membershipsVersion]);
+
+  // Load the chosen business's branches and records.
+  useEffect(() => {
+    if (!session || !businessId) return;
+    const mine = memberships.find((m) => m.business_id === businessId);
+    if (!mine) return;
+    (async () => {
+      setLoading(true);
+      setLoadError('');
+      writeStored(ACTIVE_BUSINESS_KEY, businessId);
+
+      const { data: branchData } = await supabase
+        .from('branches')
+        .select('*')
+        .eq('business_id', businessId)
+        .order('is_main', { ascending: false })
+        .order('created_at', { ascending: true });
+      const allBranches = branchData || [];
+      setBranches(allBranches);
+      const allowed = allowedBranches(allBranches, mine);
+      const storedBranch = readStored(ACTIVE_BRANCH_KEY);
+      if (allowed.some((b) => b.id === storedBranch)) setBranchFilter(storedBranch);
+      else if (allowed.length === allBranches.length) setBranchFilter('all');
+      else setBranchFilter(allowed[0]?.id || 'all');
 
       const { data, error } = await supabase
         .from('entries')
         .select('*')
+        .eq('business_id', businessId)
         .order('entry_date', { ascending: false });
       if (error) setLoadError(error.message);
       else setAllEntries(data || []);
@@ -386,60 +438,60 @@ export default function Dashboard() {
       const { data: customersData } = await supabase
         .from('customers')
         .select('*')
+        .eq('business_id', businessId)
         .order('code', { ascending: true });
       setCustomers(customersData || []);
 
       const { data: paymentsData } = await supabase
         .from('sale_payments')
         .select('*')
+        .eq('business_id', businessId)
         .order('payment_date', { ascending: false });
       setSalePayments(paymentsData || []);
 
       const { data: inventoryData } = await supabase
         .from('inventory')
         .select('*')
+        .eq('business_id', businessId)
         .order('product_name', { ascending: true });
       setInventoryItems(inventoryData || []);
 
-      if (profile?.plan === 'business') {
+      if (mine.businesses?.plan === 'business') {
         const { data: goalsData } = await supabase
           .from('goals')
           .select('*')
+          .eq('business_id', businessId)
           .order('created_at', { ascending: false });
         setGoals(goalsData || []);
+      } else {
+        setGoals([]);
       }
       setLoading(false);
     })();
-  }, [session]);
+  }, [session, businessId, memberships]);
 
   const signOut = async () => {
     await supabase.auth.signOut();
-    if (typeof window !== 'undefined') sessionStorage.removeItem('rat_role');
     router.replace('/login');
   };
 
-  const checkPin = async (e) => {
-    e.preventDefault();
-    if (!pinInput.trim()) return;
-    setCheckingPin(true);
-    setPinError('');
-    const { data, error } = await supabase.rpc('check_role_pin', { p_pin: pinInput.trim() });
-    setCheckingPin(false);
-    if (error || !data) {
-      setPinError('Incorrect PIN.');
-      setPinInput('');
-      return;
-    }
-    setRole(data);
-    if (typeof window !== 'undefined') sessionStorage.setItem('rat_role', data);
-    setPinInput('');
+  const switchBusiness = (id) => {
+    writeStored(ACTIVE_BRANCH_KEY, null);
+    setTab('dashboard');
+    setBusinessId(id);
   };
 
-  const switchRole = () => {
-    setRole(null);
-    setPinInput('');
-    setPinError('');
-    if (typeof window !== 'undefined') sessionStorage.removeItem('rat_role');
+  const switchBranch = (id) => {
+    writeStored(ACTIVE_BRANCH_KEY, id === 'all' ? null : id);
+    setBranchFilter(id);
+  };
+
+  // After joining, creating, leaving or deleting a business.
+  const reloadBusinesses = (nextBusinessId) => {
+    writeStored(ACTIVE_BUSINESS_KEY, nextBusinessId || null);
+    writeStored(ACTIVE_BRANCH_KEY, null);
+    setTab('dashboard');
+    setMembershipsVersion((v) => v + 1);
   };
 
   const openCustomerPicker = (target) => {
@@ -473,7 +525,7 @@ export default function Dashboard() {
     const { data, error } = await supabase
       .from('customers')
       .insert({
-        user_id: session.user.id,
+        user_id: session.user.id, business_id: businessId,
         code: nextCode,
         name: newCustomerName.trim(),
         phone: newCustomerPhone.trim() || null,
@@ -632,7 +684,7 @@ export default function Dashboard() {
           usd, lbp,
           debt_direction: form.type === 'debt' ? form.debtDirection : null,
           customer_id: form.type === 'investment' ? undefined : (form.customerId || null),
-          private: useRoles && role === 'admin' ? !!form.private : undefined,
+          private: isManager ? !!form.private : undefined,
           ...costFields,
         })
         .eq('id', editingEntryId)
@@ -683,7 +735,7 @@ export default function Dashboard() {
     const { data, error } = await supabase
       .from('entries')
       .insert({
-        user_id: session.user.id,
+        user_id: session.user.id, business_id: businessId, branch_id: writeBranchId,
         entry_date: form.date,
         type: form.type,
         category: form.category.trim(),
@@ -694,7 +746,7 @@ export default function Dashboard() {
         usd, lbp,
         debt_direction: form.type === 'debt' ? form.debtDirection : null,
         customer_id: form.type === 'investment' ? null : (form.customerId || null),
-        private: useRoles && role === 'admin' ? !!form.private : false,
+        private: isManager ? !!form.private : false,
         ...costFields,
       })
       .select()
@@ -728,7 +780,7 @@ export default function Dashboard() {
       const { data: itemData, error: itemError } = await supabase
         .from('entries')
         .insert({
-          user_id: session.user.id,
+          user_id: session.user.id, business_id: businessId, branch_id: writeBranchId,
           entry_date: form.date,
           type: 'sale',
           category: form.category.trim(),
@@ -738,7 +790,7 @@ export default function Dashboard() {
           amount_raw: item.price,
           usd: itemUsd, lbp: itemLbp,
           customer_id: form.customerId || null,
-          private: useRoles && role === 'admin' ? !!form.private : false,
+          private: isManager ? !!form.private : false,
           product: item.product, cost_raw: item.cost, cost_usd: itemCostUsd, cost_lbp: itemCostLbp,
           received_usd: itemUsd, supplier_text: form.supplier.trim(), payment_method: form.paymentMethod, quantity: item.quantity,
         })
@@ -845,7 +897,7 @@ export default function Dashboard() {
     const { data: profitEntry, error: profitError } = await supabase
       .from('entries')
       .insert({
-        user_id: session.user.id,
+        user_id: session.user.id, business_id: businessId, branch_id: writeBranchId,
         entry_date: sellForm.date,
         type: 'sale',
         category: sellingEntry.category,
@@ -1016,7 +1068,7 @@ export default function Dashboard() {
     const { data, error } = await supabase
       .from('entries')
       .insert({
-        user_id: session.user.id,
+        user_id: session.user.id, business_id: businessId, branch_id: writeBranchId,
         entry_date: form.date,
         type: 'expense',
         category: form.description.trim(),
@@ -1085,7 +1137,7 @@ export default function Dashboard() {
     const { data, error } = await supabase
       .from('entries')
       .insert({
-        user_id: session.user.id,
+        user_id: session.user.id, business_id: businessId, branch_id: writeBranchId,
         entry_date: form.date,
         type: 'debt',
         category: form.category.trim() || 'Other',
@@ -1106,10 +1158,11 @@ export default function Dashboard() {
     setForm((f) => ({ ...f, who: '', category: '', amount: '', notes: '', customerId: null }));
   };
 
+  // Stock is kept per branch: match the product in the branch the sale is saved to.
   const findInventoryMatch = (productName) => {
     const name = productName.trim().toLowerCase();
     if (!name) return null;
-    return inventoryItems.find((i) => i.product_name.toLowerCase() === name) || null;
+    return inventoryAll.find((i) => i.product_name.toLowerCase() === name && (!i.branch_id || i.branch_id === writeBranchId)) || null;
   };
 
   const addInventoryItem = async () => {
@@ -1137,7 +1190,7 @@ export default function Dashboard() {
       const { data, error } = await supabase
         .from('inventory')
         .insert({
-          user_id: session.user.id, product_name: name, quantity: qty, notes: invForm.notes.trim(), unit_cost: unitCost,
+          user_id: session.user.id, business_id: businessId, branch_id: writeBranchId, product_name: name, quantity: qty, notes: invForm.notes.trim(), unit_cost: unitCost,
           serial_number: invForm.serialNumber.trim() || null, imei: invForm.imei.trim() || null,
         })
         .select()
@@ -1150,8 +1203,9 @@ export default function Dashboard() {
   };
 
   const deleteInventoryItem = async (id) => {
-    const { error } = await supabase.from('inventory').delete().eq('id', id);
-    if (!error) setInventoryItems((prev) => prev.filter((i) => i.id !== id));
+    const { data, error } = await supabase.from('inventory').delete().eq('id', id).select('id');
+    if (!error && data && data.length > 0) setInventoryItems((prev) => prev.filter((i) => i.id !== id));
+    else if (!error) window.alert('Only an owner or manager can delete stock someone else added.');
     setConfirmDeleteInvId(null);
   };
 
@@ -1218,7 +1272,7 @@ export default function Dashboard() {
     const { data, error } = await supabase
       .from('goals')
       .insert({
-        user_id: session.user.id,
+        user_id: session.user.id, business_id: businessId,
         label: goalForm.label.trim(),
         period: goalForm.period,
         metric: goalForm.metric,
@@ -1238,8 +1292,9 @@ export default function Dashboard() {
   };
 
   const deleteEntry = async (id) => {
-    const { error } = await supabase.from('entries').delete().eq('id', id);
-    if (!error) setAllEntries((prev) => prev.filter((e) => e.id !== id));
+    const { data, error } = await supabase.from('entries').delete().eq('id', id).select('id');
+    if (!error && data && data.length > 0) setAllEntries((prev) => prev.filter((e) => e.id !== id));
+    else if (!error) window.alert('Only an owner or manager can delete an entry someone else made.');
     setConfirmDeleteId(null);
   };
 
@@ -1467,45 +1522,23 @@ export default function Dashboard() {
     if (!loading && !canAdd && tab === 'add') setTab('ledger');
   }, [canAdd, loading, tab]);
 
-  if (session === undefined || loading) {
-    return <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>Loading…</div>;
+  if (session && needsBusiness) {
+    return <BusinessOnboarding email={session.user.email} onReady={reloadBusinesses} onSignOut={signOut} />;
   }
 
-  if (useRoles && !role) {
+  if (session && loadError && !businessId) {
     return (
-      <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24 }}>
-        <div style={{ maxWidth: 360, width: '100%', border: '1px solid var(--paper-line)', borderRadius: 6, padding: 28, background: 'var(--card)' }}>
-          <div style={{ fontFamily: "'IBM Plex Mono', monospace", fontSize: 11, letterSpacing: '0.14em', color: 'var(--gold)', textTransform: 'uppercase', marginBottom: 8 }}>
-            The Running Account
-          </div>
-          <h1 style={{ fontSize: 22, marginBottom: 6 }}>Enter your PIN</h1>
-          <p style={{ color: 'var(--slate)', fontSize: 13, marginTop: 0, marginBottom: 20 }}>
-            This account is shared. Your PIN determines what you can see and do.
-          </p>
-          <form onSubmit={checkPin} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <input
-              type="password"
-              inputMode="numeric"
-              placeholder="PIN"
-              value={pinInput}
-              onChange={(e) => setPinInput(e.target.value)}
-              autoFocus
-              style={{ textAlign: 'center', fontSize: 18, letterSpacing: '0.2em' }}
-            />
-            {pinError && <div style={{ color: 'var(--coral)', fontSize: 13 }}>{pinError}</div>}
-            <button type="submit" disabled={checkingPin} style={{
-              padding: '11px 16px', border: 'none', borderRadius: 4,
-              background: 'var(--ink)', color: 'var(--paper)', fontWeight: 600, opacity: checkingPin ? 0.6 : 1,
-            }}>
-              {checkingPin ? 'Checking…' : 'Continue'}
-            </button>
-          </form>
-          <button onClick={signOut} style={{ marginTop: 16, background: 'none', border: 'none', color: 'var(--slate)', fontSize: 12, textDecoration: 'underline' }}>
-            Sign out
-          </button>
+      <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24, textAlign: 'center' }}>
+        <div>
+          <p>Could not load your business: {loadError}</p>
+          <button type="button" onClick={signOut} style={{ background: 'none', border: 'none', color: 'var(--slate)', textDecoration: 'underline' }}>Sign out</button>
         </div>
       </div>
     );
+  }
+
+  if (session === undefined || loading || !businessId) {
+    return <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>Loading…</div>;
   }
 
   const tabItem = (key) => ({ key, label: t(`tab.${key}`) });
@@ -1528,6 +1561,8 @@ export default function Dashboard() {
   const otherTabs = [
     tabItem('inventory'),
     tabItem('journal'),
+    ...(isManager ? [tabItem('accounts')] : []),
+    tabItem('staff'),
   ];
 
   // Save the display name into the user's profile data; returns an error message or ''.
@@ -1538,8 +1573,9 @@ export default function Dashboard() {
     return '';
   };
 
-  // On a shared login, only the Admin role may delete the whole account.
-  const canDeleteAccount = !useRoles || role === 'admin';
+  // Each person deletes only their own sign-in. The database refuses if they
+  // are the only owner of a business other people are in.
+  const canDeleteAccount = true;
 
   // Phone home screen's quick "Add expense / Add income": open the form on that type.
   const startAdd = (type) => {
@@ -1550,8 +1586,8 @@ export default function Dashboard() {
 
   const mobileNavProps = {
     tab, setTab, addLedgerTabs, reportsTabs, moneyTabs, otherTabs,
-    email: session.user.email, username: getUsername(session.user), onEditUsername: () => setUsernameOpen(true), isAdmin, useRoles,
-    onSwitchRole: switchRole, onSignOut: signOut, onExport: exportCSV,
+    email: session.user.email, username: getUsername(session.user), onEditUsername: () => setUsernameOpen(true), isAdmin, useRoles: false,
+    onSwitchRole: undefined, onSignOut: signOut, onExport: exportCSV,
     exportDisabled: entries.length === 0, onAdd: cancelEditEntry,
     onDeleteAccount: canDeleteAccount ? () => setDeleteOpen(true) : undefined,
   };
@@ -1571,9 +1607,9 @@ export default function Dashboard() {
 
       {deleteOpen && (
         <DeleteAccountDialog
-          email={session.user.email} shared={useRoles}
+          email={session.user.email}
           onClose={() => setDeleteOpen(false)}
-          onDeleted={() => { sessionStorage.removeItem('rat_role'); router.replace('/'); }}
+          onDeleted={() => { writeStored(ACTIVE_BUSINESS_KEY, null); router.replace('/'); }}
         />
       )}
 
@@ -1586,8 +1622,8 @@ export default function Dashboard() {
           tab={tab} setTab={setTab}
           addLedgerTabs={addLedgerTabs} reportsTabs={reportsTabs} moneyTabs={moneyTabs} otherTabs={otherTabs}
           email={session.user.email} username={getUsername(session.user)} onEditUsername={() => setUsernameOpen(true)}
-          plan={plan} useRoles={useRoles} role={role} isAdmin={isAdmin}
-          onSwitchRole={switchRole} onSignOut={signOut} onExport={exportCSV} exportDisabled={entries.length === 0}
+          plan={plan} useRoles role={roleLabel(role)} isAdmin={isAdmin}
+          onSwitchRole={undefined} onSignOut={signOut} onExport={exportCSV} exportDisabled={entries.length === 0}
           onAdd={cancelEditEntry}
           onDeleteAccount={canDeleteAccount ? () => setDeleteOpen(true) : undefined}
         />
@@ -1600,6 +1636,12 @@ export default function Dashboard() {
             Could not load your entries: {loadError}
           </div>
         )}
+
+        <BusinessBar
+          memberships={memberships} businessId={businessId} onBusiness={switchBusiness}
+          branches={myBranches} branchId={branchFilter} onBranch={switchBranch}
+          canSeeAll={canSeeAllBranches} role={role} writeBranchName={writeBranch?.name}
+        />
 
         {tab === 'add' && (
           <div style={{ maxWidth: 560 }}>
@@ -1647,7 +1689,7 @@ export default function Dashboard() {
                 </div>
               )}
 
-              {useRoles && role === 'admin' && (
+              {isManager && (
                 <label style={{
                   display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: 'var(--slate)',
                   border: '1px solid var(--paper-line)', borderRadius: 4, padding: '10px 12px', cursor: 'pointer',
@@ -2523,6 +2565,23 @@ export default function Dashboard() {
               );
             })()}
           </div>
+        )}
+
+        {tab === 'accounts' && isManager && (
+          <AccountsPanel businessId={businessId} branchId={branchFilter} />
+        )}
+
+        {tab === 'staff' && (
+          <StaffPanel
+            businessId={businessId} businessName={businessName} myRole={role} myUserId={session.user.id}
+            branches={branches}
+            onBranchesChanged={setBranches}
+            onBusinessRenamed={(name) => setMemberships((prev) => prev.map((m) => (
+              m.business_id === businessId ? { ...m, businesses: { ...m.businesses, name } } : m
+            )))}
+            onLeft={() => reloadBusinesses(null)}
+            onDeleted={() => reloadBusinesses(null)}
+          />
         )}
 
         {tab === 'goals' && plan === 'business' && (

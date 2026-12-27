@@ -21,6 +21,7 @@ function initialPinned() {
 const ICON_FOR = {
   add: 'add', ledger: 'ledger', dashboard: 'dashboard', daily: 'daily', monthly: 'monthly', goals: 'goals',
   costs: 'costs', wages: 'wages', debts: 'debts', partnerDebts: 'partnerDebts', inventory: 'inventory', journal: 'journal',
+  accounts: 'accounts', staff: 'staff',
 };
 
 export function NavIcon({ name, size = 20 }) {
@@ -40,6 +41,8 @@ export function NavIcon({ name, size = 20 }) {
     case 'partnerDebts': return <svg {...common}><path d="M8 12h8M5 8a4 4 0 1 0 0 8M19 8a4 4 0 1 1 0 8" /></svg>;
     case 'inventory': return <svg {...common}><path d="M21 8l-9-5-9 5v8l9 5 9-5V8z" /><path d="M3 8l9 5 9-5M12 13v8" /></svg>;
     case 'journal': return <svg {...common}><rect x="5" y="3" width="14" height="18" rx="2" /><path d="M9 8h6M9 12h6M9 16h3" /></svg>;
+    case 'accounts': return <svg {...common}><path d="M4 20h16M6 16V9M10 16V9M14 16V9M18 16V9M3 9l9-5 9 5" /></svg>;
+    case 'staff': return <svg {...common}><circle cx="9" cy="8" r="3" /><circle cx="17" cy="9" r="2.5" /><path d="M3 19c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5M15 14.5c2.8 0 5 1.8 5 4.5" /></svg>;
     case 'export': return <svg {...common}><path d="M12 4v11M7 11l5 5 5-5M5 20h14" /></svg>;
     case 'admin': return <svg {...common}><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3z" /></svg>;
     case 'role': return <svg {...common}><circle cx="12" cy="8" r="3.5" /><path d="M5 20c0-3.5 3-6 7-6s7 2.5 7 6" /></svg>;
@@ -211,7 +214,7 @@ export default function SideRail({
           {expanded && <LanguageToggle style={{ margin: '2px 0 4px', paddingInlineStart: 12, color: 'var(--slate)' }} />}
           <RailItem icon="role" label={username ? t('rail.changeUsername') : t('rail.setUsername')} expanded={expanded} onClick={onEditUsername} />
           {isAdmin && <RailItem href="/admin" icon="admin" label={t('rail.admin')} expanded={expanded} color="var(--gold)" />}
-          {useRoles && <RailItem icon="role" label={t('rail.switchRole')} expanded={expanded} onClick={onSwitchRole} />}
+          {useRoles && onSwitchRole && <RailItem icon="role" label={t('rail.switchRole')} expanded={expanded} onClick={onSwitchRole} />}
           <RailItem icon="signout" label={t('rail.signOut')} expanded={expanded} onClick={onSignOut} />
           {onDeleteAccount && expanded && (
             <button type="button" onClick={onDeleteAccount} style={{ background: 'none', border: 'none', color: 'var(--slate)', fontSize: 12, textAlign: 'start', padding: '6px 0 2px', paddingInlineStart: 12, cursor: 'pointer', whiteSpace: 'nowrap' }}>

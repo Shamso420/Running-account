@@ -14,11 +14,10 @@ export default function AdminPage() {
   const [entries, setEntries] = useState([]);
   const [profiles, setProfiles] = useState([]);
   const [error, setError] = useState('');
-  const [editingEmail, setEditingEmail] = useState(null);
-  const [acctForm, setAcctForm] = useState({ plan: 'free', useRoles: false, adminPin: '', entryPin: '', viewerPin: '' });
-  const [acctSaving, setAcctSaving] = useState(false);
-  const [acctError, setAcctError] = useState('');
-  const [acctSuccess, setAcctSuccess] = useState('');
+  const [businesses, setBusinesses] = useState([]);
+  const [members, setMembers] = useState([]);
+  const [savingId, setSavingId] = useState(null);
+  const [notice, setNotice] = useState('');
 
   useEffect(() => {
     (async () => {
@@ -38,70 +37,42 @@ export default function AdminPage() {
       }
       setAllowed(true);
 
-      const [entriesRes, profilesRes] = await Promise.all([
+      const [entriesRes, profilesRes, businessesRes, membersRes] = await Promise.all([
         supabase.from('entries').select('*').order('entry_date', { ascending: false }),
-        supabase.from('profiles').select('id, email, plan, use_roles'),
+        supabase.from('profiles').select('id, email'),
+        supabase.from('businesses').select('id, name, plan, created_at').order('created_at', { ascending: true }),
+        supabase.from('business_members').select('business_id, user_id, role'),
       ]);
       if (entriesRes.error) setError(entriesRes.error.message);
       setEntries(entriesRes.data || []);
       setProfiles(profilesRes.data || []);
+      setBusinesses(businessesRes.data || []);
+      setMembers(membersRes.data || []);
       setLoading(false);
     })();
   }, [router]);
 
   const emailFor = (userId) => profiles.find((p) => p.id === userId)?.email || userId;
 
-  const openAcctEdit = (profile) => {
-    setEditingEmail(profile.email);
-    setAcctForm({ plan: profile.plan || 'free', useRoles: !!profile.use_roles, adminPin: '', entryPin: '', viewerPin: '' });
-    setAcctError('');
-    setAcctSuccess('');
-  };
+  const businessName = (id) => businesses.find((b) => b.id === id)?.name || '—';
+  const ownersOf = (id) => members.filter((m) => m.business_id === id && m.role === 'owner').map((m) => emailFor(m.user_id)).join(', ');
+  const peopleIn = (id) => members.filter((m) => m.business_id === id).length;
 
-  const closeAcctEdit = () => {
-    setEditingEmail(null);
-    setAcctError('');
-    setAcctSuccess('');
-  };
-
-  const saveAcctEdit = async () => {
-    setAcctSaving(true);
-    setAcctError('');
-    setAcctSuccess('');
-
-    const { error: planErr } = await supabase.rpc('admin_set_plan', {
-      p_email: editingEmail,
-      p_plan: acctForm.plan,
-      p_use_roles: acctForm.useRoles,
-    });
-    if (planErr) { setAcctSaving(false); setAcctError('Could not update plan: ' + planErr.message); return; }
-
-    const pinUpdates = [
-      { role: 'admin', pin: acctForm.adminPin },
-      { role: 'entry', pin: acctForm.entryPin },
-      { role: 'viewer', pin: acctForm.viewerPin },
-    ].filter((p) => p.pin.trim());
-
-    for (const p of pinUpdates) {
-      const { error: pinErr } = await supabase.rpc('admin_set_role_pin', {
-        p_email: editingEmail,
-        p_role: p.role,
-        p_pin: p.pin.trim(),
-      });
-      if (pinErr) { setAcctSaving(false); setAcctError(`Could not set ${p.role} PIN: ` + pinErr.message); return; }
-    }
-
-    setProfiles((prev) => prev.map((pr) => (
-      pr.email === editingEmail ? { ...pr, plan: acctForm.plan, use_roles: acctForm.useRoles } : pr
-    )));
-    setAcctSaving(false);
-    setAcctSuccess('Saved.');
+  // Plans now belong to a business, not to one sign-in.
+  const setPlan = async (biz, plan) => {
+    setSavingId(biz.id);
+    setNotice('');
+    const { error: err } = await supabase.rpc('admin_set_business_plan', { p_business_id: biz.id, p_plan: plan });
+    setSavingId(null);
+    if (err) { setNotice('Could not update plan: ' + err.message); return; }
+    setBusinesses((prev) => prev.map((b) => (b.id === biz.id ? { ...b, plan } : b)));
+    setNotice(`${biz.name} is now on the ${plan} plan.`);
   };
 
   const byUser = useMemo(() => {
     const m = {};
     entries.forEach((e) => {
-      const key = e.user_id;
+      const key = e.business_id || e.user_id;
       if (!m[key]) m[key] = { income: 0, expense: 0, investment: 0, profit: 0, debtOwedToMe: 0, debtIOwe: 0, count: 0 };
       if (e.type === 'debt') {
         if (e.status !== 'settled') {
@@ -117,13 +88,13 @@ export default function AdminPage() {
       const netDebt = t.debtOwedToMe - t.debtIOwe;
       return {
         userId,
-        email: emailFor(userId),
+        email: businesses.some((b) => b.id === userId) ? businessName(userId) : emailFor(userId),
         ...t,
         netDebt,
         net: t.income + t.profit - t.expense - t.investment + netDebt,
       };
     });
-  }, [entries, profiles]);
+  }, [entries, profiles, businesses]);
 
   if (loading || !allowed) {
     return <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>Loading…</div>;
@@ -151,27 +122,35 @@ export default function AdminPage() {
           </div>
         )}
 
-        <h3 style={{ fontSize: 16, marginBottom: 12 }}>Manage accounts</h3>
+        <h3 style={{ fontSize: 16, marginBottom: 12 }}>Businesses</h3>
         <p style={{ color: 'var(--slate)', fontSize: 13, marginTop: 0, marginBottom: 12 }}>
-          Upgrade any account to business plan and set its role PINs — applies immediately, no SQL needed.
+          Set a business's plan here; it applies right away. Owners invite their own staff from Staff and branches.
         </p>
+        {notice && <div style={{ fontSize: 13, marginBottom: 12, color: notice.startsWith('Could not') ? 'var(--coral)' : 'var(--green)' }}>{notice}</div>}
         <div style={{ border: '1px solid var(--paper-line)', borderRadius: 4, overflow: 'auto', marginBottom: 36 }}>
           <table>
             <thead>
               <tr>
-                {['Email', 'Plan', 'Roles', ''].map((h) => <th key={h}>{h}</th>)}
+                {['Business', 'Owners', 'People', 'Plan'].map((h) => <th key={h}>{h}</th>)}
               </tr>
             </thead>
             <tbody>
-              {profiles.map((p) => (
-                <tr key={p.id}>
-                  <td>{p.email}</td>
-                  <td style={{ textTransform: 'capitalize' }}>{p.plan || 'free'}</td>
-                  <td>{p.use_roles ? 'On' : 'Off'}</td>
+              {businesses.map((b) => (
+                <tr key={b.id}>
+                  <td>{b.name}</td>
+                  <td>{ownersOf(b.id)}</td>
+                  <td>{peopleIn(b.id)}</td>
                   <td>
-                    <button onClick={() => openAcctEdit(p)} style={{ background: 'none', border: '1px solid var(--paper-line)', color: 'var(--ink)', borderRadius: 3, padding: '3px 10px', fontSize: 12, fontWeight: 600 }}>
-                      Manage
-                    </button>
+                    <span style={{ display: 'flex', gap: 6 }}>
+                      {['free', 'business'].map((p) => (
+                        <button key={p} disabled={savingId === b.id} onClick={() => b.plan !== p && setPlan(b, p)} style={{
+                          padding: '3px 10px', borderRadius: 3, fontSize: 12, fontWeight: 600, textTransform: 'capitalize', cursor: 'pointer',
+                          border: `1.5px solid ${b.plan === p ? 'var(--gold)' : 'var(--paper-line)'}`,
+                          background: b.plan === p ? 'var(--gold)1a' : 'transparent',
+                          color: b.plan === p ? 'var(--gold)' : 'var(--slate)',
+                        }}>{p}</button>
+                      ))}
+                    </span>
                   </td>
                 </tr>
               ))}
@@ -179,12 +158,12 @@ export default function AdminPage() {
           </table>
         </div>
 
-        <h3 style={{ fontSize: 16, marginBottom: 12 }}>Summary by user</h3>
+        <h3 style={{ fontSize: 16, marginBottom: 12 }}>Summary by business</h3>
         <div style={{ border: '1px solid var(--paper-line)', borderRadius: 4, overflow: 'auto', marginBottom: 36 }}>
           <table>
             <thead>
               <tr>
-                {['User', 'Entries', 'Income', 'Expenses', 'Invested', 'Sale profit', 'Debt (net)', 'Net'].map((h) => <th key={h}>{h}</th>)}
+                {['Business', 'Entries', 'Income', 'Expenses', 'Invested', 'Sale profit', 'Debt (net)', 'Net'].map((h) => <th key={h}>{h}</th>)}
               </tr>
             </thead>
             <tbody>
@@ -209,7 +188,7 @@ export default function AdminPage() {
           <table>
             <thead>
               <tr>
-                {['User', 'Date', 'Type', 'Category', 'Where', 'LBP', 'USD', 'Notes'].map((h) => <th key={h}>{h}</th>)}
+                {['Business', 'Entered by', 'Date', 'Type', 'Category', 'Where', 'LBP', 'USD', 'Notes'].map((h) => <th key={h}>{h}</th>)}
               </tr>
             </thead>
             <tbody>
@@ -217,7 +196,8 @@ export default function AdminPage() {
                 const typeInfo = TYPES.find((t) => t.key === e.type);
                 return (
                   <tr key={e.id}>
-                    <td>{emailFor(e.user_id)}</td>
+                    <td>{businessName(e.business_id)}</td>
+                    <td>{e.user_id ? emailFor(e.user_id) : '—'}</td>
                     <td>{e.entry_date}</td>
                     <td><span style={{ color: typeInfo?.color || 'var(--slate)', fontWeight: 600 }}>{typeInfo?.label || e.type}</span></td>
                     <td>{e.category}</td>
@@ -239,75 +219,6 @@ export default function AdminPage() {
         <Link href="/cookies" style={{ color: 'var(--slate)' }}>Cookie Policy</Link>
       </footer>
 
-      {editingEmail && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(28,43,57,0.45)', display: 'flex', alignItems: 'flex-end', justifyContent: 'center', zIndex: 50 }}>
-          <div style={{ background: 'var(--card)', width: '100%', maxWidth: 480, maxHeight: '85vh', overflowY: 'auto', borderRadius: '8px 8px 0 0', padding: '22px 22px 28px', boxShadow: '0 -8px 30px rgba(0,0,0,0.2)' }}>
-            <h3 style={{ fontSize: 17, marginBottom: 4 }}>Manage {editingEmail}</h3>
-            <p style={{ color: 'var(--slate)', fontSize: 13, marginTop: 0, marginBottom: 20 }}>
-              Changes apply as soon as you save.
-            </p>
-
-            <div style={{ marginBottom: 16 }}>
-              <div style={{ fontSize: 12, color: 'var(--slate)', fontWeight: 500, marginBottom: 6 }}>Plan</div>
-              <div style={{ display: 'flex', gap: 8 }}>
-                {['free', 'business'].map((p) => (
-                  <button key={p} onClick={() => setAcctForm((f) => ({ ...f, plan: p }))} style={{
-                    flex: 1, padding: '9px 12px', borderRadius: 4, cursor: 'pointer', textTransform: 'capitalize',
-                    border: `1.5px solid ${acctForm.plan === p ? 'var(--gold)' : 'var(--paper-line)'}`,
-                    background: acctForm.plan === p ? 'var(--gold)1a' : 'transparent',
-                    color: acctForm.plan === p ? 'var(--gold)' : 'var(--slate)', fontWeight: 600, fontSize: 13,
-                  }}>
-                    {p}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: 'var(--slate)', border: '1px solid var(--paper-line)', borderRadius: 4, padding: '10px 12px', cursor: 'pointer', marginBottom: 16 }}>
-              <input
-                type="checkbox"
-                checked={acctForm.useRoles}
-                onChange={(e) => setAcctForm((f) => ({ ...f, useRoles: e.target.checked }))}
-                style={{ width: 'auto' }}
-              />
-              <span>Enable shared-login roles (Admin / Entry / Viewer PIN gate)</span>
-            </label>
-
-            {acctForm.useRoles && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 16 }}>
-                <p style={{ fontSize: 12, color: 'var(--slate)', margin: 0 }}>Only fill in a PIN to set or change it — leave blank to keep as-is.</p>
-                <label style={{ fontSize: 12, color: 'var(--slate)', fontWeight: 500 }}>
-                  Admin PIN
-                  <input type="text" inputMode="numeric" placeholder="e.g. 1111" value={acctForm.adminPin}
-                    onChange={(e) => setAcctForm((f) => ({ ...f, adminPin: e.target.value }))} style={{ marginTop: 6 }} />
-                </label>
-                <label style={{ fontSize: 12, color: 'var(--slate)', fontWeight: 500 }}>
-                  Data entry PIN
-                  <input type="text" inputMode="numeric" placeholder="e.g. 2222" value={acctForm.entryPin}
-                    onChange={(e) => setAcctForm((f) => ({ ...f, entryPin: e.target.value }))} style={{ marginTop: 6 }} />
-                </label>
-                <label style={{ fontSize: 12, color: 'var(--slate)', fontWeight: 500 }}>
-                  Viewer PIN
-                  <input type="text" inputMode="numeric" placeholder="e.g. 3333" value={acctForm.viewerPin}
-                    onChange={(e) => setAcctForm((f) => ({ ...f, viewerPin: e.target.value }))} style={{ marginTop: 6 }} />
-                </label>
-              </div>
-            )}
-
-            {acctError && <div style={{ color: 'var(--coral)', fontSize: 13, marginBottom: 12 }}>{acctError}</div>}
-            {acctSuccess && <div style={{ color: 'var(--green)', fontSize: 13, marginBottom: 12 }}>{acctSuccess}</div>}
-
-            <div style={{ display: 'flex', gap: 10 }}>
-              <button onClick={closeAcctEdit} style={{ flex: 1, padding: '11px 16px', border: '1px solid var(--paper-line)', borderRadius: 4, background: 'transparent', color: 'var(--slate)', fontWeight: 600 }}>
-                Close
-              </button>
-              <button onClick={saveAcctEdit} disabled={acctSaving} style={{ flex: 1, padding: '11px 16px', border: 'none', borderRadius: 4, background: 'var(--ink)', color: 'var(--paper)', fontWeight: 600, opacity: acctSaving ? 0.6 : 1 }}>
-                {acctSaving ? 'Saving…' : 'Save'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

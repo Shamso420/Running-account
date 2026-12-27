@@ -24,7 +24,7 @@ export default function CookiesPage() {
       <ul style={ul}>
         <li style={li}><strong>Local storage</strong> — keeps you signed in between visits, managed by our authentication provider, Supabase.</li>
         <li style={li}><strong>Local storage, preferences</strong>: remembers the language you picked (English or Arabic) and whether you keep the side menu open.</li>
-        <li style={li}><strong>Session storage</strong> — remembers which role (Admin / Entry / Viewer) you selected on a shared-login account, for the current browser tab only. It's cleared automatically when you close the tab.</li>
+        <li style={li}><strong>Local storage</strong> — remembers which business and branch you last opened, on this device only, so the app opens there next time.</li>
       </ul>
       <p style={p}>
         Neither is used to track you across sites, build an advertising profile, or share data with third parties.

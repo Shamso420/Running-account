@@ -5,9 +5,21 @@
 -- work as before.
 -- Run this once in the Supabase SQL editor. "Success. No rows returned"
 -- means it worked.
+--
+-- Safe to run at any time: once 20261226_businesses_staff_branches.sql has
+-- been run, this file changes nothing, because that file's version of
+-- delete_my_account() replaces this one.
 
-drop function if exists public.delete_my_account();
+do $outer$
+begin
+  if to_regclass('public.business_members') is not null then
+    raise notice 'Skipped: the businesses migration already replaced delete_my_account().';
+    return;
+  end if;
 
+  execute 'drop function if exists public.delete_my_account()';
+
+  execute $fn$
 create or replace function public.delete_my_account(p_admin_pin text default null)
 returns void
 language plpgsql
@@ -45,7 +57,10 @@ begin
   delete from public.profiles where id = uid;
   delete from auth.users where id = uid;
 end;
-$$;
+$$
+  $fn$;
 
-revoke all on function public.delete_my_account(text) from public, anon;
-grant execute on function public.delete_my_account(text) to authenticated;
+  execute 'revoke all on function public.delete_my_account(text) from public, anon';
+  execute 'grant execute on function public.delete_my_account(text) to authenticated';
+end
+$outer$;
